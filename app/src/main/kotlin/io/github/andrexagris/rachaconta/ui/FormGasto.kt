@@ -1,0 +1,271 @@
+package io.github.andrexagris.rachaconta.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateMap
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import io.github.andrexagris.opendesign.OdBotao
+import io.github.andrexagris.opendesign.OdBotaoIcone
+import io.github.andrexagris.opendesign.OdBotaoPasso
+import io.github.andrexagris.opendesign.OdColuna
+import io.github.andrexagris.opendesign.OdDialogo
+import io.github.andrexagris.opendesign.OdFolhaInferior
+import io.github.andrexagris.opendesign.OdIcones
+import io.github.andrexagris.opendesign.OdItemFolha
+import io.github.andrexagris.opendesign.OdLinhaOpcao
+import io.github.andrexagris.opendesign.OdPainel
+import io.github.andrexagris.opendesign.OdSegmentado
+import io.github.andrexagris.opendesign.OdTelaApp
+import io.github.andrexagris.opendesign.OdTema
+import io.github.andrexagris.opendesign.OdTipoBotao
+import io.github.andrexagris.opendesign.OdTipoToast
+import io.github.andrexagris.opendesign.odClicavel
+import io.github.andrexagris.rachaconta.dados.Dados
+import io.github.andrexagris.rachaconta.dados.LancamentoCompleto
+import io.github.andrexagris.rachaconta.dados.LancamentoEnt
+import io.github.andrexagris.rachaconta.dados.PagadorEnt
+import io.github.andrexagris.rachaconta.dados.ParticipacaoEnt
+import io.github.andrexagris.rachaconta.logica.Divisao
+import io.github.andrexagris.rachaconta.logica.ModoDivisao
+import io.github.andrexagris.rachaconta.logica.Tipo
+
+/**
+ * Formulário de gasto. Nada vem marcado antes da hora: quem pagou e entre quem dividir começam vazios, e os dois podem
+ * ficar em aberto (o gasto fica "ainda não pago" ou com a divisão em aberto e não gera dívida até ser completado).
+ * Valor e título primeiro; o resto aparece depois que há um valor.
+ */
+@Composable
+fun FormGasto(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?) {
+    val original = id?.let { d.completos[it] }
+    val ol = original?.l
+    var digitos by remember { mutableStateOf(ol?.total?.toString() ?: "") }
+    var titulo by remember { mutableStateOf(ol?.titulo ?: "") }
+    val pagadores: SnapshotStateMap<Long, String> = remember {
+        mutableStateMapOf<Long, String>().apply { original?.pagadores?.forEach { put(it.pessoaId, it.centavos.toString()) } }
+    }
+    var variosPagadores by remember { mutableStateOf((original?.pagadores?.size ?: 0) > 1) }
+    var modo by remember { mutableStateOf(ol?.let { ModoDivisao.valueOf(it.modo) } ?: ModoDivisao.IGUAL) }
+    // Valor de cada participante: centavos (Valores) ou peso (Partes); no modo Igual, só a presença conta.
+    val entre: SnapshotStateMap<Long, String> = remember {
+        mutableStateMapOf<Long, String>().apply { original?.participacoes?.forEach { put(it.pessoaId, it.valor.toString()) } }
+    }
+    var dataHora by remember { mutableStateOf(ol?.dataHora) }
+    var eventoId by remember { mutableStateOf(ol?.eventoId ?: eventoIdInicial) }
+    var escolherEvento by remember { mutableStateOf(false) }
+    var confirmarApagar by remember { mutableStateOf(false) }
+
+    val total = digitosParaCentavos(digitos)
+    val evento = eventoId?.let { d.eventoPorId[it] }
+    val editavel = evento?.fechado != true
+    val participantesEvento = evento?.let { d.participantes[it.id].orEmpty() }
+    // Quem aparece nos chips: todas as pessoas ativas (no evento, os participantes primeiro) e quem já está marcado.
+    // Quem for marcado sem ser do evento entra no evento ao salvar.
+    val candidatos = (d.ativas.map { it.id } + pagadores.keys + entre.keys).distinct()
+        .sortedWith(compareBy<Long> { if (participantesEvento == null || it in participantesEvento) 0 else 1 }.thenComparator { a, b -> if ((a == d.euId) != (b == d.euId)) (if (a == d.euId) -1 else 1) else d.ordem.compare(a, b) })
+
+    fun valoresEntre(): Map<Long, Long> = entre.mapValues { (_, v) ->
+        when (modo) { ModoDivisao.IGUAL -> 1L; ModoDivisao.VALORES -> digitosParaCentavos(v); ModoDivisao.PARTES -> v.toLongOrNull() ?: 0L }
+    }
+
+    fun salvar() {
+        // Lê tudo do estado atual (não de valores calculados numa composição anterior).
+        val total = digitosParaCentavos(digitos)
+        val participantesEvento = eventoId?.let { ev -> (nav.vm.dados.value ?: d).participantes[ev].orEmpty() }
+        val erro = when {
+            total <= 0 -> "Digite o valor do gasto."
+            titulo.isBlank() -> "Dê um título ao gasto (ex.: Uber, açaí)."
+            variosPagadores && pagadores.isNotEmpty() && pagadores.values.sumOf { digitosParaCentavos(it) } != total ->
+                "Os valores dos pagadores somam ${reais(pagadores.values.sumOf { digitosParaCentavos(it) })}, e o gasto é de ${reais(total)}."
+            variosPagadores && pagadores.values.any { digitosParaCentavos(it) <= 0 } -> "Digite quanto cada pagador pagou, ou desmarque quem não pagou."
+            entre.isNotEmpty() && modo == ModoDivisao.VALORES && valoresEntre().values.sum() != total ->
+                "Os valores da divisão somam ${reais(valoresEntre().values.sum())}, e o gasto é de ${reais(total)}."
+            entre.isNotEmpty() && modo == ModoDivisao.PARTES && valoresEntre().values.sum() <= 0 -> "Dê pelo menos uma parte a alguém."
+            else -> null
+        }
+        if (erro != null) { nav.toasts.mostrar(erro, OdTipoToast.Erro); return }
+        val pags = if (variosPagadores) pagadores.map { (p, v) -> PagadorEnt(0, p, digitosParaCentavos(v)) }
+        else pagadores.keys.map { PagadorEnt(0, it, total) }
+        val parts = valoresEntre().map { (p, v) -> ParticipacaoEnt(0, p, v) }
+        eventoId?.let { ev -> (pagadores.keys + entre.keys).filter { it !in participantesEvento.orEmpty() }.forEach { nav.vm.adicionarParticipante(ev, it) } }
+        nav.vm.salvarLancamento(
+            LancamentoCompleto(
+                LancamentoEnt(
+                    id = ol?.id ?: 0, tipo = Tipo.GASTO.name, titulo = titulo.trim(), total = total,
+                    dataHora = dataHora ?: System.currentTimeMillis(), eventoId = eventoId, modo = modo.name,
+                ),
+                pags, parts,
+            ),
+        )
+        val aviso = when {
+            pags.isEmpty() && parts.isEmpty() -> "Gasto salvo como ainda não pago, com a divisão em aberto."
+            pags.isEmpty() -> "Gasto salvo como ainda não pago. Ele gera dívida quando alguém for marcado como pagador."
+            parts.isEmpty() -> "Gasto salvo com a divisão em aberto."
+            else -> if (ol == null) "Gasto salvo." else "Gasto atualizado."
+        }
+        nav.toasts.mostrar(aviso, if (pags.isEmpty() || parts.isEmpty()) OdTipoToast.Info else OdTipoToast.Sucesso)
+        nav.voltar()
+    }
+
+    OdTelaApp(
+        if (ol == null) "Novo gasto" else "Editar gasto", aoVoltar = { nav.voltar() }, toasts = nav.toasts,
+        acoes = { if (ol != null && editavel) OdBotaoIcone(OdIcones.Lixeira, "Apagar gasto", { confirmarApagar = true }) },
+    ) { p ->
+        OdColuna(p) {
+            if (!editavel) Nota("Este gasto é de um evento fechado. Reabra o evento para editar.", OdTema.cores.aviso.texto)
+            // 1. Valor grande, teclado já aberto num gasto novo.
+            CampoCentavos(digitos, { digitos = it }, Modifier.fillMaxWidth(), grande = true, focar = ol == null)
+            // 2. Título.
+            CampoTexto(titulo, { titulo = it }, "Título", dica = "Ex.: Uber, açaí, mercado")
+
+            AnimatedVisibility(total > 0) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    // 3. Quem pagou? Começa sem ninguém: em aberto = ainda não pago.
+                    RotuloCampo(
+                        "Quem pagou?",
+                        if (pagadores.isEmpty()) "Ainda não pago" else null, OdTema.cores.aviso.texto,
+                    )
+                    Chips {
+                        for (pid in candidatos) Chip(d.nome(pid), pid in pagadores, {
+                            if (pid in pagadores) pagadores.remove(pid)
+                            else { if (!variosPagadores) pagadores.clear(); pagadores[pid] = "" }
+                        })
+                        if (!variosPagadores) Chip("+ outro pagador", false, { variosPagadores = true })
+                        else Chip("Um só pagador", false, {
+                            variosPagadores = false
+                            val primeiro = pagadores.keys.firstOrNull(); pagadores.clear(); if (primeiro != null) pagadores[primeiro] = ""
+                        })
+                    }
+                    if (pagadores.isEmpty()) Nota("Sem ninguém marcado, o gasto fica como ainda não pago e não gera dívida. Dá para marcar quem pagou depois.")
+                    if (variosPagadores && pagadores.isNotEmpty()) {
+                        val soma = pagadores.values.sumOf { digitosParaCentavos(it) }
+                        for (pid in pagadores.keys.sortedWith(d.ordem)) Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(d.nome(pid), style = OdTema.tipografia.ui, modifier = Modifier.weight(1f))
+                            CampoCentavos(pagadores[pid] ?: "", { pagadores[pid] = it })
+                        }
+                        FaltaOuSobra(total, soma)
+                    }
+
+                    // 4. Dividir entre: começa sem ninguém; "Todos" marca todos de uma vez.
+                    RotuloCampo("Dividir entre", if (entre.isEmpty()) "Divisão em aberto" else "${entre.size} pessoa${if (entre.size > 1) "s" else ""}", if (entre.isEmpty()) OdTema.cores.aviso.texto else OdTema.cores.texto2)
+                    Chips {
+                        val todos = candidatos.filter { participantesEvento == null || it in participantesEvento }.ifEmpty { if (evento != null) emptyList() else candidatos }
+                        if (todos.size > 1) Chip(if (evento != null) "Todos do evento" else "Todos", todos.all { it in entre }, {
+                            if (todos.all { it in entre }) entre.clear() else todos.forEach { if (it !in entre) entre[it] = valorInicial(modo) }
+                        })
+                        for (pid in candidatos) Chip(d.nome(pid), pid in entre, {
+                            if (pid in entre) entre.remove(pid) else entre[pid] = valorInicial(modo)
+                        })
+                    }
+                    if (entre.isEmpty()) Nota("Sem ninguém marcado, a divisão fica em aberto e o gasto não gera dívida até ser dividido.")
+
+                    if (entre.isNotEmpty()) {
+                        // 5. Modo.
+                        OdSegmentado(
+                            listOf(ModoDivisao.IGUAL to "Igual", ModoDivisao.VALORES to "Valores", ModoDivisao.PARTES to "Partes"), modo,
+                            { novo -> modo = novo; entre.keys.toList().forEach { entre[it] = valorInicial(novo) } },
+                        )
+                        // 6. Prévia ao vivo da parte de cada um.
+                        Previa(d, total, modo, entre) { valoresEntre() }
+                    }
+
+                    // 7. Data e hora.
+                    CampoDataHora(dataHora, { dataHora = it })
+                    if (evento != null) LinhaValor("Evento", evento.nome, null, icone = OdIcones.Estrela,
+                        aoTocar = if (eventoIdInicial == null && editavel && ol?.eventoId == null) ({ escolherEvento = true }) else null)
+                    else if (d.eventosAbertos.isNotEmpty()) LinhaValor("Evento", "Nenhum: vai direto para a conta geral", null, icone = OdIcones.Estrela) { escolherEvento = true }
+                }
+            }
+            if (editavel) OdBotao("Salvar", { salvar() }, Modifier.fillMaxWidth(), tipo = OdTipoBotao.Primario, habilitado = total > 0)
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+
+    if (escolherEvento) OdFolhaInferior({ escolherEvento = false }, titulo = "Lançar em qual evento?") {
+        OdLinhaOpcao("Nenhum (conta geral)", eventoId == null, { eventoId = null; escolherEvento = false })
+        for (e in d.eventosAbertos) OdLinhaOpcao(e.nome, eventoId == e.id, {
+            eventoId = e.id
+            escolherEvento = false
+        })
+    }
+    if (confirmarApagar && original != null) OdDialogo(
+        "Apagar o gasto \"${original.l.titulo}\"?", "Os saldos são recalculados na hora. Dá para desfazer logo depois.",
+        "Apagar", { confirmarApagar = false; apagarComDesfazer(nav, original) }, { confirmarApagar = false },
+    )
+}
+
+private fun valorInicial(modo: ModoDivisao) = when (modo) { ModoDivisao.PARTES -> "1"; else -> "" }
+
+/** Apaga o lançamento e mostra "Desfazer" no aviso. */
+fun apagarComDesfazer(nav: Nav, c: LancamentoCompleto) {
+    nav.vm.apagarLancamento(c.l.id)
+    nav.voltar()
+    val nome = when (c.l.tipo) { "PAGAMENTO" -> "Pagamento"; "DIVIDA" -> "Dívida"; else -> "Gasto" }
+    nav.toasts.mostrar("$nome apagado.", OdTipoToast.Info, acao = "Desfazer", aoAgir = { nav.vm.salvarLancamento(c) })
+}
+
+@Composable
+fun FaltaOuSobra(total: Long, soma: Long) {
+    val dif = total - soma
+    Nota(
+        when {
+            dif > 0 -> "Falta ${reais(dif)} para chegar ao total."
+            dif < 0 -> "Passou ${reais(-dif)} do total."
+            else -> "Fecha com o total."
+        },
+        if (dif == 0L) OdTema.cores.sucesso.texto else OdTema.cores.aviso.texto,
+    )
+}
+
+@Composable
+private fun Previa(d: Dados, total: Long, modo: ModoDivisao, entre: SnapshotStateMap<Long, String>, valores: () -> Map<Long, Long>) {
+    val v = valores()
+    val partes = Divisao.partes(total, modo, v, d.ordem)
+    val resto = Divisao.quemFicaComOResto(total, modo, v, d.ordem)
+    OdPainel(titulo = "Parte de cada um") {
+        for (pid in entre.keys.sortedWith(d.ordem)) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().height(44.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(d.nome(pid), style = OdTema.tipografia.ui)
+                if (pid == resto) Nota("fica com o centavo que sobra")
+            }
+            when (modo) {
+                ModoDivisao.VALORES -> CampoCentavos(entre[pid] ?: "", { entre[pid] = it })
+                ModoDivisao.PARTES -> {
+                    val peso = entre[pid]?.toLongOrNull() ?: 0
+                    OdBotaoPasso(OdIcones.Subtrair, "Menos uma parte para ${d.nome(pid)}", { if (peso > 0) entre[pid] = (peso - 1).toString() }, habilitado = peso > 0)
+                    Text("$peso×", style = OdTema.tipografia.uiMedio, modifier = Modifier.width(36.dp))
+                    OdBotaoPasso(OdIcones.Somar, "Mais uma parte para ${d.nome(pid)}", { entre[pid] = (peso + 1).toString() })
+                    Spacer(Modifier.width(8.dp))
+                    Text(reais(partes[pid] ?: 0), style = OdTema.tipografia.uiMedio.copy(fontWeight = FontWeight.SemiBold))
+                }
+                ModoDivisao.IGUAL -> Text(reais(partes[pid] ?: 0), style = OdTema.tipografia.uiMedio.copy(fontWeight = FontWeight.SemiBold))
+            }
+        }
+        if (modo == ModoDivisao.VALORES) FaltaOuSobra(total, v.values.sum())
+    }
+}
+
+/** Escolha de uma pessoa (ou nenhuma) em chips, para Pagamento e Dívida. */
+@Composable
+fun EscolhaPessoa(d: Dados, candidatos: List<Long>, escolhida: Long?, aoEscolher: (Long?) -> Unit) {
+    Chips { for (pid in candidatos) Chip(d.nome(pid), pid == escolhida, { aoEscolher(if (pid == escolhida) null else pid) }) }
+}
+
+/** Ignora toques (usado em formulários de evento fechado). */
+@Composable
+fun Modifier.somenteLeitura(ativo: Boolean): Modifier = if (ativo) this.odClicavel({}, habilitado = false) else this

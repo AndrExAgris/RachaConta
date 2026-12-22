@@ -1,0 +1,158 @@
+package io.github.andrexagris.rachaconta.dados
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import io.github.andrexagris.rachaconta.logica.Acerto
+import io.github.andrexagris.rachaconta.logica.Contas
+import io.github.andrexagris.rachaconta.logica.EventoInfo
+import io.github.andrexagris.rachaconta.logica.Lancamento
+import io.github.andrexagris.rachaconta.logica.LinhaEvento
+import io.github.andrexagris.rachaconta.logica.ModoDivisao
+import io.github.andrexagris.rachaconta.logica.Movimento
+import io.github.andrexagris.rachaconta.logica.Ordem
+import io.github.andrexagris.rachaconta.logica.SaldoPar
+import io.github.andrexagris.rachaconta.logica.Saldos
+import io.github.andrexagris.rachaconta.logica.Tipo
+import io.github.andrexagris.rachaconta.logica.Transferencia
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+
+/** Fotografia de todos os dados, com os cálculos feitos sob demanda. */
+class Dados(
+    val pessoas: List<PessoaEnt>,
+    val eventos: List<EventoEnt>,
+    val participantes: Map<Long, Set<Long>>,
+    val completos: Map<Long, LancamentoCompleto>,
+    val linhas: List<LinhaEventoEnt>,
+) {
+    val porId: Map<Long, PessoaEnt> = pessoas.associateBy { it.id }
+    val eu: PessoaEnt? = pessoas.firstOrNull { it.eu }
+    val euId: Long = eu?.id ?: -1
+    val ordem = Ordem(pessoas.associate { it.id to it.nome })
+    val ativas: List<PessoaEnt> = pessoas.filter { !it.arquivada }.sortedWith { a, b -> if (a.eu != b.eu) (if (a.eu) -1 else 1) else ordem.compare(a.id, b.id) }
+    val eventoPorId: Map<Long, EventoEnt> = eventos.associateBy { it.id }
+    val lancamentos: List<Lancamento> = completos.values.map { it.paraLogica() }
+    val eventosInfo: Map<Long, EventoInfo> = eventos.associate { it.id to EventoInfo(it.id, it.nome, it.data, it.fechado) }
+    val linhasLogica: List<LinhaEvento> = linhas.map { LinhaEvento(it.eventoId, it.devedor, it.credor, it.centavos) }
+
+    val movGeral: List<Movimento> by lazy { Contas.geral(lancamentos, linhasLogica, eventosInfo, ordem) }
+    val paresGeral: List<SaldoPar> by lazy { Saldos.pares(movGeral, ordem) }
+    val liqGeral: Map<Long, Long> by lazy { Saldos.liquidos(movGeral) }
+
+    fun movEvento(id: Long) = Contas.doEvento(lancamentos, id, ordem)
+    fun paresEvento(id: Long) = Saldos.pares(movEvento(id), ordem)
+    fun liqEvento(id: Long) = Saldos.liquidos(movEvento(id))
+    fun lancamentosDoEvento(id: Long) = lancamentos.filter { it.eventoId == id }.sortedByDescending { it.dataHora }
+    fun pendentesDoEvento(id: Long) = Contas.pendentesDoEvento(lancamentos, id)
+    fun totalGastoEvento(id: Long) = lancamentos.filter { it.eventoId == id && it.tipo == Tipo.GASTO }.sumOf { it.total }
+    /** Quanto ainda falta acertar no evento: soma do que os devedores têm a pagar, mais os gastos ainda não pagos. */
+    fun pendenteEvento(id: Long) = liqEvento(id).values.filter { it > 0 }.sum() + pendentesDoEvento(id).filter { it.semPagador }.sumOf { it.total }
+
+    fun nome(id: Long): String = porId[id]?.nome ?: "?"
+    val eventosAbertos: List<EventoEnt> get() = eventos.filter { !it.fechado }.sortedByDescending { it.data }
+
+    /** Se a pessoa aparece em algum lançamento, evento ou linha (não dá para apagar sem mexer no histórico). */
+    fun temHistorico(id: Long): Boolean =
+        lancamentos.any { id in it.pagadores || id in it.participantes } || participantes.values.any { id in it } ||
+            linhas.any { it.devedor == id || it.credor == id }
+}
+
+fun LancamentoCompleto.paraLogica() = Lancamento(
+    id = l.id, tipo = Tipo.valueOf(l.tipo), titulo = l.titulo, total = l.total, dataHora = l.dataHora, eventoId = l.eventoId,
+    modo = ModoDivisao.valueOf(l.modo),
+    pagadores = pagadores.associate { it.pessoaId to it.centavos },
+    participantes = participacoes.associate { it.pessoaId to it.valor },
+)
+
+private val json = Json { ignoreUnknownKeys = true; prettyPrint = true; encodeDefaults = true }
+
+class EstadoApp(app: Application) : AndroidViewModel(app) {
+    private val dao = Banco.de(app).dao()
+
+    val dados: StateFlow<Dados?> = combine(
+        dao.pessoas(), dao.eventos(), dao.participantes(), dao.lancamentos(),
+        combine(dao.pagadores(), dao.participacoes(), dao.linhas()) { a, b, c -> Triple(a, b, c) },
+    ) { pessoas, eventos, parts, lancs, (pags, partic, linhas) ->
+        val pagPor = pags.groupBy { it.lancamentoId }
+        val partPor = partic.groupBy { it.lancamentoId }
+        Dados(
+            pessoas, eventos,
+            parts.groupBy { it.eventoId }.mapValues { (_, v) -> v.map { it.pessoaId }.toSet() },
+            lancs.associate { it.id to LancamentoCompleto(it, pagPor[it.id].orEmpty(), partPor[it.id].orEmpty()) },
+            linhas,
+        )
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    init {
+        viewModelScope.launch { if (dao.contarEu() == 0) dao.salvarPessoa(PessoaEnt(nome = "Eu", eu = true)) }
+    }
+
+    private fun rodar(bloco: suspend () -> Unit) { viewModelScope.launch { bloco() } }
+
+    // Pessoas
+    fun salvarPessoa(p: PessoaEnt, depois: (Long) -> Unit = {}) = rodar { depois(dao.salvarPessoa(p).let { if (p.id != 0L) p.id else it }) }
+    fun apagarPessoa(id: Long) = rodar { dao.apagarPessoa(id) }
+
+    // Lançamentos
+    fun salvarLancamento(c: LancamentoCompleto) = rodar { dao.salvarLancamento(c) }
+    fun apagarLancamento(id: Long) = rodar { dao.apagarLancamento(id) }
+
+    /** Transferência sugerida marcada como paga: vira um pagamento (dentro do evento, se for o caso). */
+    fun marcarPago(t: Transferencia, eventoId: Long?) = rodar {
+        dao.salvarLancamento(
+            LancamentoCompleto(
+                LancamentoEnt(tipo = Tipo.PAGAMENTO.name, titulo = "Pagamento", total = t.centavos, dataHora = System.currentTimeMillis(), eventoId = eventoId),
+                listOf(PagadorEnt(0, t.de, t.centavos)), listOf(ParticipacaoEnt(0, t.para, t.centavos)),
+            ),
+        )
+    }
+
+    // Eventos
+    fun salvarEvento(e: EventoEnt, participantes: Set<Long>, depois: (Long) -> Unit = {}) = rodar {
+        val id = dao.salvarEvento(e).let { if (e.id != 0L) e.id else it }
+        dao.inserirParticipantes(participantes.map { ParticipanteEventoEnt(id, it) })
+        depois(id)
+    }
+    fun adicionarParticipante(eventoId: Long, pessoaId: Long) = rodar { dao.inserirParticipantes(listOf(ParticipanteEventoEnt(eventoId, pessoaId))) }
+    fun tirarParticipante(eventoId: Long, pessoaId: Long) = rodar { dao.tirarParticipante(eventoId, pessoaId) }
+    fun apagarEvento(id: Long) = rodar { dao.apagarEvento(id) }
+
+    /** Fecha o evento levando o saldo que sobrou para a conta geral. Devolve as linhas (vazio = todos acertaram). */
+    fun fecharEvento(d: Dados, e: EventoEnt): List<LinhaEvento> {
+        val linhas = Contas.fecharEvento(d.lancamentos, e.id, d.ordem)
+        rodar { dao.fecharEvento(e, linhas.map { LinhaEventoEnt(eventoId = e.id, devedor = it.devedor, credor = it.credor, centavos = it.centavos) }) }
+        return linhas
+    }
+    fun reabrirEvento(e: EventoEnt) = rodar { dao.reabrirEvento(e) }
+
+    // Backup
+    suspend fun exportar(): String = json.encodeToString(
+        Backup.serializer(),
+        Backup(
+            pessoas = dao.todasPessoas(), eventos = dao.todosEventos(), participantesEvento = dao.todosParticipantes(),
+            lancamentos = dao.todosLancamentos(), pagadores = dao.todosPagadores(), participacoes = dao.todasParticipacoes(),
+            linhasEvento = dao.todasLinhas(),
+        ),
+    )
+
+    /** Lê o arquivo de backup; lança erro com mensagem em português se não for válido. */
+    fun lerBackup(texto: String): Backup {
+        val b = try { json.decodeFromString(Backup.serializer(), texto) } catch (e: Exception) {
+            throw IllegalArgumentException("Este arquivo não é um backup do Racha Conta.")
+        }
+        require(b.app == "RachaConta") { "Este arquivo não é um backup do Racha Conta." }
+        require(b.pessoas.count { it.eu } == 1) { "O backup está incompleto: falta a pessoa \"Eu\"." }
+        return b
+    }
+
+    suspend fun importar(b: Backup) = dao.restaurar(b)
+}
+
+/** Acerto de um conjunto de movimentos nos dois modos. */
+fun acertoDireto(pares: List<SaldoPar>) = Acerto.direto(pares)
+fun acertoOtimizado(liq: Map<Long, Long>, ordem: Ordem) = Acerto.otimizado(liq, ordem)

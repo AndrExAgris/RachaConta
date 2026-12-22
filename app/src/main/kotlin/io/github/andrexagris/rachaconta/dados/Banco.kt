@@ -1,0 +1,195 @@
+package io.github.andrexagris.rachaconta.dados
+
+import android.content.Context
+import androidx.room.Dao
+import androidx.room.Database
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.room.Transaction
+import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.Serializable
+
+@Serializable
+@Entity(tableName = "pessoa", indices = [Index(value = ["nome"], unique = true)])
+data class PessoaEnt(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val nome: String,
+    val apelido: String? = null,
+    val telefone: String? = null,
+    /** A pessoa fixa "Eu", criada na instalação. */
+    val eu: Boolean = false,
+    val arquivada: Boolean = false,
+    /** App salvo para cobrar esta pessoa: whatsapp, telegram, sms ou outro. Null pergunta a cada vez. */
+    val canal: String? = null,
+)
+
+@Serializable
+@Entity(tableName = "evento")
+data class EventoEnt(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val nome: String,
+    val data: Long,
+    val fechado: Boolean = false,
+)
+
+@Serializable
+@Entity(tableName = "participante_evento", primaryKeys = ["eventoId", "pessoaId"])
+data class ParticipanteEventoEnt(val eventoId: Long, val pessoaId: Long)
+
+@Serializable
+@Entity(tableName = "lancamento", indices = [Index("eventoId")])
+data class LancamentoEnt(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** GASTO, PAGAMENTO ou DIVIDA. */
+    val tipo: String,
+    val titulo: String,
+    val total: Long,
+    val dataHora: Long,
+    val eventoId: Long? = null,
+    /** IGUAL, VALORES ou PARTES. */
+    val modo: String = "IGUAL",
+)
+
+@Serializable
+@Entity(tableName = "pagador", primaryKeys = ["lancamentoId", "pessoaId"])
+data class PagadorEnt(val lancamentoId: Long, val pessoaId: Long, val centavos: Long)
+
+@Serializable
+@Entity(tableName = "participacao", primaryKeys = ["lancamentoId", "pessoaId"])
+data class ParticipacaoEnt(val lancamentoId: Long, val pessoaId: Long, val valor: Long)
+
+@Serializable
+@Entity(tableName = "linha_evento", indices = [Index("eventoId")])
+data class LinhaEventoEnt(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val eventoId: Long,
+    val devedor: Long,
+    val credor: Long,
+    val centavos: Long,
+)
+
+/** Um lançamento completo, como é salvo e restaurado (inclusive no Desfazer). */
+@Serializable
+data class LancamentoCompleto(val l: LancamentoEnt, val pagadores: List<PagadorEnt>, val participacoes: List<ParticipacaoEnt>)
+
+@Serializable
+data class Backup(
+    val app: String = "RachaConta",
+    val versao: Int = 1,
+    val pessoas: List<PessoaEnt>,
+    val eventos: List<EventoEnt>,
+    val participantesEvento: List<ParticipanteEventoEnt>,
+    val lancamentos: List<LancamentoEnt>,
+    val pagadores: List<PagadorEnt>,
+    val participacoes: List<ParticipacaoEnt>,
+    val linhasEvento: List<LinhaEventoEnt>,
+)
+
+@Dao
+interface Dao_ {
+    @Query("SELECT * FROM pessoa") fun pessoas(): Flow<List<PessoaEnt>>
+    @Query("SELECT * FROM evento") fun eventos(): Flow<List<EventoEnt>>
+    @Query("SELECT * FROM participante_evento") fun participantes(): Flow<List<ParticipanteEventoEnt>>
+    @Query("SELECT * FROM lancamento") fun lancamentos(): Flow<List<LancamentoEnt>>
+    @Query("SELECT * FROM pagador") fun pagadores(): Flow<List<PagadorEnt>>
+    @Query("SELECT * FROM participacao") fun participacoes(): Flow<List<ParticipacaoEnt>>
+    @Query("SELECT * FROM linha_evento") fun linhas(): Flow<List<LinhaEventoEnt>>
+
+    @Query("SELECT COUNT(*) FROM pessoa WHERE eu = 1") suspend fun contarEu(): Int
+    @Query("SELECT * FROM pessoa") suspend fun todasPessoas(): List<PessoaEnt>
+    @Query("SELECT * FROM evento") suspend fun todosEventos(): List<EventoEnt>
+    @Query("SELECT * FROM participante_evento") suspend fun todosParticipantes(): List<ParticipanteEventoEnt>
+    @Query("SELECT * FROM lancamento") suspend fun todosLancamentos(): List<LancamentoEnt>
+    @Query("SELECT * FROM pagador") suspend fun todosPagadores(): List<PagadorEnt>
+    @Query("SELECT * FROM participacao") suspend fun todasParticipacoes(): List<ParticipacaoEnt>
+    @Query("SELECT * FROM linha_evento") suspend fun todasLinhas(): List<LinhaEventoEnt>
+
+    @Upsert suspend fun salvarPessoa(p: PessoaEnt): Long
+    @Query("DELETE FROM pessoa WHERE id = :id") suspend fun apagarPessoa(id: Long)
+
+    @Upsert suspend fun salvarEvento(e: EventoEnt): Long
+    @Query("DELETE FROM evento WHERE id = :id") suspend fun apagarEventoSo(id: Long)
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun inserirParticipantes(p: List<ParticipanteEventoEnt>)
+    @Query("DELETE FROM participante_evento WHERE eventoId = :eventoId AND pessoaId = :pessoaId") suspend fun tirarParticipante(eventoId: Long, pessoaId: Long)
+    @Query("DELETE FROM participante_evento WHERE eventoId = :eventoId") suspend fun tirarParticipantes(eventoId: Long)
+
+    @Upsert suspend fun salvarLancamentoSo(l: LancamentoEnt): Long
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun inserirPagadores(p: List<PagadorEnt>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun inserirParticipacoes(p: List<ParticipacaoEnt>)
+    @Query("DELETE FROM pagador WHERE lancamentoId = :id") suspend fun apagarPagadores(id: Long)
+    @Query("DELETE FROM participacao WHERE lancamentoId = :id") suspend fun apagarParticipacoes(id: Long)
+    @Query("DELETE FROM lancamento WHERE id = :id") suspend fun apagarLancamentoSo(id: Long)
+    @Query("SELECT * FROM lancamento WHERE eventoId = :eventoId") suspend fun lancamentosDoEvento(eventoId: Long): List<LancamentoEnt>
+
+    @Insert suspend fun inserirLinhas(l: List<LinhaEventoEnt>)
+    @Query("DELETE FROM linha_evento WHERE eventoId = :eventoId") suspend fun apagarLinhas(eventoId: Long)
+
+    @Insert suspend fun inserirPessoas(p: List<PessoaEnt>)
+    @Insert suspend fun inserirEventos(e: List<EventoEnt>)
+    @Insert suspend fun inserirLancamentos(l: List<LancamentoEnt>)
+    @Query("DELETE FROM pessoa") suspend fun limparPessoas()
+    @Query("DELETE FROM evento") suspend fun limparEventos()
+    @Query("DELETE FROM participante_evento") suspend fun limparParticipantes()
+    @Query("DELETE FROM lancamento") suspend fun limparLancamentos()
+    @Query("DELETE FROM pagador") suspend fun limparPagadores()
+    @Query("DELETE FROM participacao") suspend fun limparParticipacoes()
+    @Query("DELETE FROM linha_evento") suspend fun limparLinhas()
+
+    /** Salva o lançamento com pagadores e participantes, trocando os antigos. Devolve o id. */
+    @Transaction
+    suspend fun salvarLancamento(c: LancamentoCompleto): Long {
+        val id = if (c.l.id == 0L) salvarLancamentoSo(c.l) else { salvarLancamentoSo(c.l); c.l.id }
+        apagarPagadores(id); apagarParticipacoes(id)
+        inserirPagadores(c.pagadores.map { it.copy(lancamentoId = id) })
+        inserirParticipacoes(c.participacoes.map { it.copy(lancamentoId = id) })
+        return id
+    }
+
+    @Transaction
+    suspend fun apagarLancamento(id: Long) { apagarPagadores(id); apagarParticipacoes(id); apagarLancamentoSo(id) }
+
+    @Transaction
+    suspend fun fecharEvento(e: EventoEnt, linhas: List<LinhaEventoEnt>) {
+        apagarLinhas(e.id); inserirLinhas(linhas); salvarEvento(e.copy(fechado = true))
+    }
+
+    @Transaction
+    suspend fun reabrirEvento(e: EventoEnt) { apagarLinhas(e.id); salvarEvento(e.copy(fechado = false)) }
+
+    /** Apaga o evento e tudo o que foi lançado nele. */
+    @Transaction
+    suspend fun apagarEvento(id: Long) {
+        for (l in lancamentosDoEvento(id)) apagarLancamento(l.id)
+        apagarLinhas(id); tirarParticipantes(id); apagarEventoSo(id)
+    }
+
+    @Transaction
+    suspend fun restaurar(b: Backup) {
+        limparPagadores(); limparParticipacoes(); limparLancamentos(); limparLinhas(); limparParticipantes(); limparEventos(); limparPessoas()
+        inserirPessoas(b.pessoas); inserirEventos(b.eventos); inserirParticipantes(b.participantesEvento)
+        inserirLancamentos(b.lancamentos); inserirPagadores(b.pagadores); inserirParticipacoes(b.participacoes); inserirLinhas(b.linhasEvento)
+    }
+}
+
+@Database(
+    entities = [PessoaEnt::class, EventoEnt::class, ParticipanteEventoEnt::class, LancamentoEnt::class, PagadorEnt::class, ParticipacaoEnt::class, LinhaEventoEnt::class],
+    version = 1,
+    exportSchema = false,
+)
+abstract class Banco : RoomDatabase() {
+    abstract fun dao(): Dao_
+
+    companion object {
+        @Volatile private var instancia: Banco? = null
+        fun de(contexto: Context): Banco = instancia ?: synchronized(this) {
+            instancia ?: Room.databaseBuilder(contexto.applicationContext, Banco::class.java, "rachaconta.db").build().also { instancia = it }
+        }
+    }
+}

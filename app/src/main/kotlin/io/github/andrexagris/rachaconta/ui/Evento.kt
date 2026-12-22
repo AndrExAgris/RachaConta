@@ -1,0 +1,266 @@
+package io.github.andrexagris.rachaconta.ui
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import io.github.andrexagris.opendesign.OdAjuda
+import io.github.andrexagris.opendesign.OdBotao
+import io.github.andrexagris.opendesign.OdBotaoIcone
+import io.github.andrexagris.opendesign.OdColuna
+import io.github.andrexagris.opendesign.OdDialogo
+import io.github.andrexagris.opendesign.OdFolhaInferior
+import io.github.andrexagris.opendesign.OdIcones
+import io.github.andrexagris.opendesign.OdItemFolha
+import io.github.andrexagris.opendesign.OdPainel
+import io.github.andrexagris.opendesign.OdSegmentado
+import io.github.andrexagris.opendesign.OdTelaApp
+import io.github.andrexagris.opendesign.OdTema
+import io.github.andrexagris.opendesign.OdTipoBotao
+import io.github.andrexagris.opendesign.OdTipoToast
+import io.github.andrexagris.opendesign.OdTituloSecao
+import io.github.andrexagris.opendesign.OdVazio
+import io.github.andrexagris.rachaconta.dados.Dados
+import io.github.andrexagris.rachaconta.dados.EventoEnt
+import io.github.andrexagris.rachaconta.dados.PessoaEnt
+import io.github.andrexagris.rachaconta.logica.Acerto
+import io.github.andrexagris.rachaconta.logica.Contas
+import io.github.andrexagris.rachaconta.logica.Saldos
+import io.github.andrexagris.rachaconta.logica.Transferencia
+
+@Composable
+fun TelaEvento(d: Dados, nav: Nav, id: Long) {
+    val e = d.eventoPorId[id] ?: run { nav.voltar(); return }
+    var aba by rememberSaveable { mutableStateOf("lancamentos") }
+    var menu by remember { mutableStateOf(false) }
+    var dialogo by remember { mutableStateOf<String?>(null) }
+    var tirar by remember { mutableStateOf<Long?>(null) }
+    val parts = d.participantes[id].orEmpty().sortedWith(d.ordem)
+    val lancs = d.lancamentosDoEvento(id)
+    val pendentes = d.pendentesDoEvento(id)
+    val aberto = !e.fechado
+
+    OdTelaApp(
+        e.nome, aoVoltar = { nav.voltar() }, toasts = nav.toasts,
+        acoes = {
+            if (aberto) OdBotaoIcone(OdIcones.Ajustes, "Editar evento", { nav.abrir(Tela.FormEvento(id)) }, navega = true)
+            OdBotaoIcone(OdIcones.Lixeira, "Apagar evento", { dialogo = "apagar" })
+        },
+    ) { p ->
+        Box(Modifier.fillMaxSize()) {
+            OdColuna(p) {
+                // Cabeçalho: data, total e participantes.
+                OdPainel {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(data(e.data) + if (e.fechado) " · Fechado" else " · Aberto", style = OdTema.tipografia.uiPequeno, color = OdTema.cores.texto2)
+                            Text("Total gasto", style = OdTema.tipografia.uiPequeno, color = OdTema.cores.texto2)
+                        }
+                        ValorGrande(reais(d.totalGastoEvento(id)), OdTema.cores.texto)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Chips {
+                        for (pid in parts) Chip(d.nome(pid), false, { if (aberto) tirar = pid })
+                        if (aberto) Chip("Participante", false, { dialogo = "participante" }, icone = OdIcones.Somar)
+                    }
+                    if (parts.isEmpty()) Nota("Adicione quem estava no rolê.")
+                }
+                if (pendentes.isNotEmpty()) Nota(
+                    (if (pendentes.size == 1) "1 gasto ainda em aberto" else "${pendentes.size} gastos ainda em aberto") +
+                        ": marque quem pagou e entre quem dividir antes de fechar.", OdTema.cores.aviso.texto,
+                )
+                OdSegmentado(listOf("lancamentos" to "Lançamentos", "acerto" to "Acerto"), aba, { aba = it })
+                if (aba == "lancamentos") {
+                    if (lancs.isEmpty()) OdVazio(OdIcones.Copiar, "Nenhum lançamento", "Toque em + para lançar o primeiro gasto do evento.")
+                    else OdPainel {
+                        for (l in lancs) LinhaValor(l.titulo, d.resumo(l), reais(l.total), icone = iconeTipo(l.tipo), etiqueta = etiquetaPendente(l)) { nav.editar(d, l.id) }
+                    }
+                } else AbaAcertoEvento(d, nav, e)
+
+                if (aberto) OdBotao(
+                    "Fechar evento e levar para a conta geral",
+                    { dialogo = if (pendentes.isNotEmpty()) "pendentes" else "fechar" }, Modifier.fillMaxWidth(), tipo = OdTipoBotao.Secundario,
+                ) else {
+                    val linhas = d.linhas.filter { it.eventoId == id }
+                    OdTituloSecao("Na conta geral")
+                    if (linhas.isEmpty()) OdAjuda("Todo mundo acertou dentro do evento: nada foi para a conta geral.")
+                    else OdPainel { for (l in linhas) LinhaValor("${d.quem(l.devedor, true)} deve a ${d.quem(l.credor)}", e.nome, reais(l.centavos), corPagar()) }
+                    OdBotao("Reabrir evento", { dialogo = "reabrir" }, Modifier.fillMaxWidth(), tipo = OdTipoBotao.Contornado)
+                }
+                Spacer(Modifier.height(72.dp))
+            }
+            if (aberto) FloatingActionButton(
+                onClick = { menu = true }, modifier = Modifier.align(Alignment.BottomEnd).padding(p).padding(16.dp),
+                containerColor = OdTema.cores.primaria.cor, contentColor = OdTema.cores.primaria.sobre,
+            ) { Icon(OdIcones.Somar, "Novo lançamento no evento") }
+        }
+    }
+    if (menu) MenuNovo(nav, eventoId = id) { menu = false }
+
+    when (dialogo) {
+        "pendentes" -> OdDialogo(
+            "Resolva os gastos em aberto", "Antes de fechar, marque quem pagou e entre quem dividir: " + pendentes.joinToString(", ") { it.titulo } + ".",
+            "Ver o primeiro", { dialogo = null; nav.editar(d, pendentes.first().id) }, { dialogo = null },
+        )
+        "fechar" -> {
+            val previa = Contas.fecharEvento(d.lancamentos, id, d.ordem)
+            OdDialogo(
+                "Fechar ${e.nome}?",
+                if (previa.isEmpty()) "Todo mundo acertou dentro do evento: nada vai para a conta geral."
+                else "Vai para a conta geral: " + previa.joinToString("; ") { "${d.quem(it.devedor, true)} deve ${reais(it.centavos)} a ${d.quem(it.credor)}" } +
+                    ". Os lançamentos continuam no histórico, e dá para reabrir.",
+                "Fechar evento",
+                {
+                    dialogo = null
+                    try {
+                        nav.vm.fecharEvento(d, e)
+                        nav.toasts.mostrar("${e.nome} fechado.")
+                    } catch (ex: IllegalArgumentException) { nav.toasts.mostrar("Há gastos em aberto no evento.", OdTipoToast.Erro) }
+                },
+                { dialogo = null },
+            )
+        }
+        "reabrir" -> OdDialogo(
+            "Reabrir ${e.nome}?", "A linha dele sai da conta geral e os lançamentos voltam a ser editáveis.",
+            "Reabrir", { dialogo = null; nav.vm.reabrirEvento(e); nav.toasts.mostrar("${e.nome} reaberto.") }, { dialogo = null },
+        )
+        "apagar" -> OdDialogo(
+            "Apagar ${e.nome}?", "Apaga o evento e todos os ${lancs.size} lançamentos dele" + (if (e.fechado) ", e a linha na conta geral" else "") + ". Isso não se desfaz.",
+            "Apagar", { dialogo = null; nav.vm.apagarEvento(id); nav.voltar(); nav.toasts.mostrar("${e.nome} apagado.") }, { dialogo = null },
+            destrutivo = true,
+        )
+        "participante" -> FolhaParticipante(d, nav, id) { dialogo = null }
+    }
+    tirar?.let { pid ->
+        val usado = lancs.any { pid in it.pagadores || pid in it.participantes }
+        OdDialogo(
+            if (usado) "${d.nome(pid)} está em lançamentos" else "Tirar ${d.nome(pid)} do evento?",
+            if (usado) "Tire ${d.nome(pid)} dos lançamentos do evento antes." else null,
+            if (usado) "OK" else "Tirar", { if (!usado) nav.vm.tirarParticipante(id, pid); tirar = null }, { tirar = null },
+            cancelar = if (usado) null else "Cancelar",
+        )
+    }
+}
+
+/** Adicionar participante da lista ou criar uma pessoa nova ali mesmo. */
+@Composable
+private fun FolhaParticipante(d: Dados, nav: Nav, eventoId: Long, aoFechar: () -> Unit) {
+    var nova by remember { mutableStateOf("") }
+    val fora = d.ativas.filter { it.id !in d.participantes[eventoId].orEmpty() }
+    val repetido = nova.isNotBlank() && d.pessoas.any { it.nome.trim().equals(nova.trim(), ignoreCase = true) }
+    OdFolhaInferior(aoFechar, titulo = "Adicionar participante") {
+        if (fora.size > 1) OdItemFolha("Todos os que faltam (${fora.size})", OdIcones.Usuarios) {
+            fora.forEach { nav.vm.adicionarParticipante(eventoId, it.id) }; aoFechar()
+        }
+        for (pe in fora) OdItemFolha(pe.nome) { nav.vm.adicionarParticipante(eventoId, pe.id); aoFechar() }
+        Column(Modifier.padding(16.dp)) {
+            CampoTexto(nova, { nova = it }, "Pessoa nova", erro = if (repetido) "Já existe alguém com esse nome" else null)
+            OdBotao("Criar e adicionar", {
+                nav.vm.salvarPessoa(PessoaEnt(nome = nova.trim())) { novoId -> nav.vm.adicionarParticipante(eventoId, novoId) }
+                aoFechar()
+            }, habilitado = nova.isNotBlank() && !repetido, tipo = OdTipoBotao.Primario)
+        }
+    }
+}
+
+@Composable
+private fun AbaAcertoEvento(d: Dados, nav: Nav, e: EventoEnt) {
+    val movs = d.movEvento(e.id)
+    val pares = Saldos.pares(movs, d.ordem)
+    val liq = Saldos.liquidos(movs)
+    // Dentro do evento, o padrão é o Otimizado: todos estavam juntos.
+    ListaAcerto(d, nav, Acerto.direto(pares), Acerto.otimizado(liq, d.ordem), padraoOtimizado = true, eventoId = e.id, editavel = !e.fechado)
+}
+
+@Composable
+fun TelaAcertoGeral(d: Dados, nav: Nav) {
+    OdTelaApp("Acertar contas", aoVoltar = { nav.voltar() }, toasts = nav.toasts) { p ->
+        OdColuna(p) {
+            // Na conta geral, o padrão é o Direto: ninguém paga alguém com quem nunca saiu.
+            ListaAcerto(d, nav, Acerto.direto(d.paresGeral), Acerto.otimizado(d.liqGeral, d.ordem), padraoOtimizado = false, eventoId = null, editavel = true)
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+@Composable
+private fun ListaAcerto(
+    d: Dados, nav: Nav, direto: List<Transferencia>, otimizado: List<Transferencia>,
+    padraoOtimizado: Boolean, eventoId: Long?, editavel: Boolean,
+) {
+    var modo by rememberSaveable(eventoId) { mutableStateOf(if (padraoOtimizado) "otimizado" else "direto") }
+    var confirmar by remember { mutableStateOf<Transferencia?>(null) }
+    OdSegmentado(listOf("direto" to "Direto", "otimizado" to "Otimizado"), modo, { modo = it })
+    val lista = if (modo == "direto") direto else otimizado
+    OdAjuda(
+        if (modo == "direto") "Cada par acerta o próprio saldo: ${direto.size} transferência${if (direto.size == 1) "" else "s"}."
+        else "O menor número de transferências: ${otimizado.size}, em vez de ${direto.size}. Pode ligar quem não saiu junto.",
+    )
+    if (lista.isEmpty()) OdVazio(OdIcones.Sucesso, "Tudo acertado", "Ninguém deve nada a ninguém aqui.")
+    else OdPainel {
+        for (t in lista) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text("${d.nome(t.de)} → ${d.nome(t.para)}", style = OdTema.tipografia.ui)
+                Text(reais(t.centavos), style = OdTema.tipografia.uiMedio, color = corPagar())
+            }
+            if (editavel) OdBotao("Marcar como pago", { confirmar = t }, tipo = OdTipoBotao.Secundario)
+        }
+    }
+    confirmar?.let { t ->
+        OdDialogo(
+            "${d.quem(t.de, true)} pagou ${reais(t.centavos)} para ${d.quem(t.para)}?", "Cria o pagamento" + (if (eventoId != null) " no evento" else " na conta geral") + ". Dá para apagar depois no histórico.",
+            "Marcar como pago",
+            { nav.vm.marcarPago(t, eventoId); confirmar = null; nav.toasts.mostrar("Pagamento registrado.") },
+            { confirmar = null },
+        )
+    }
+}
+
+@Composable
+fun FormEvento(d: Dados, nav: Nav, id: Long?) {
+    val original = id?.let { d.eventoPorId[it] }
+    var nome by remember { mutableStateOf(original?.nome ?: "") }
+    var dataEv by remember { mutableStateOf(original?.data) }
+    val escolhidos = remember { mutableStateOf(d.participantes[id].orEmpty()) }
+    val candidatos = d.ativas.map { it.id }
+    OdTelaApp(if (original == null) "Novo evento" else "Editar evento", aoVoltar = { nav.voltar() }, toasts = nav.toasts) { p ->
+        OdColuna(p) {
+            CampoTexto(nome, { nome = it }, "Nome do evento", dica = "Ex.: Rolê do shopping")
+            CampoDataHora(dataEv, { dataEv = it }, comHora = false, rotuloVazio = "Hoje")
+            if (original == null) {
+                RotuloCampo("Quem vai?", if (escolhidos.value.isEmpty()) "Ninguém ainda" else "${escolhidos.value.size} pessoas")
+                Chips {
+                    if (candidatos.size > 1) Chip("Todos", candidatos.all { it in escolhidos.value }, {
+                        escolhidos.value = if (candidatos.all { it in escolhidos.value }) emptySet() else candidatos.toSet()
+                    })
+                    for (pid in candidatos) Chip(d.nome(pid), pid in escolhidos.value, {
+                        escolhidos.value = if (pid in escolhidos.value) escolhidos.value - pid else escolhidos.value + pid
+                    })
+                }
+                Nota("Dá para adicionar mais gente depois, inclusive pessoas novas, na tela do evento.")
+            }
+            OdBotao("Salvar", {
+                if (nome.isBlank()) { nav.toasts.mostrar("Dê um nome ao evento.", OdTipoToast.Erro); return@OdBotao }
+                val ev = (original ?: EventoEnt(nome = "", data = 0)).copy(nome = nome.trim(), data = dataEv ?: System.currentTimeMillis())
+                if (original == null) nav.vm.salvarEvento(ev, escolhidos.value) { novo -> nav.trocar(Tela.Evento(novo)) }
+                else { nav.vm.salvarEvento(ev, emptySet()); nav.voltar() }
+            }, Modifier.fillMaxWidth(), tipo = OdTipoBotao.Primario, habilitado = nome.isNotBlank())
+        }
+    }
+}
