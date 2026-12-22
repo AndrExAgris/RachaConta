@@ -106,7 +106,7 @@ fun CampoCentavos(
         onValueChange = { novo -> aoMudar(novo.filter { it.isDigit() }.trimStart('0').take(11)) },
         modifier = modifier.focusRequester(foco),
         singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Next),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
         textStyle = TextStyle(color = Color.Transparent),
         cursorBrush = SolidColor(Color.Transparent),
         decorationBox = { campo ->
