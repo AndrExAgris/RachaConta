@@ -7,6 +7,19 @@ import android.net.Uri
 import android.provider.ContactsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContract
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.sp
+import io.github.andrexagris.opendesign.OdRaios
+import io.github.andrexagris.opendesign.OdSegmentado
+import io.github.andrexagris.rachaconta.logica.Cobranca
+import io.github.andrexagris.rachaconta.logica.FormatoCobranca
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -105,7 +118,7 @@ fun TelaPessoa(d: Dados, nav: Nav, id: Long) {
                 )
             }
             if (meDeve != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OdBotao("Cobrar ${reais(meDeve.centavos)}", { if (pe.telefone.isNullOrBlank()) compartilhar(contexto, mensagemCobranca(d, pe, meDeve)) else cobrar = true }, tipo = OdTipoBotao.Primario)
+                OdBotao("Cobrar ${reais(meDeve.centavos)}", { cobrar = true }, tipo = OdTipoBotao.Primario)
             }
             if (deve.isEmpty() && devem.isEmpty()) OdAjuda("Nenhum saldo com ninguém na conta geral. Eventos abertos só entram aqui quando forem fechados.")
             if (deve.isNotEmpty()) {
@@ -122,7 +135,6 @@ fun TelaPessoa(d: Dados, nav: Nav, id: Long) {
             }
             if (!pe.eu) {
                 OdTituloSecao("Pessoa")
-                if (pe.telefone != null) LinhaValor("Cobrar por", nomeCanal(pe.canal) ?: "Perguntar a cada vez", null, icone = OdIcones.Notificacoes) { dialogo = "canal" }
                 if (pe.arquivada) OdBotao("Desarquivar", { nav.vm.salvarPessoa(pe.copy(arquivada = false)); nav.toasts.mostrar("${pe.nome} voltou para a lista.") })
                 else OdBotao("Arquivar", { dialogo = "arquivar" }, tipo = OdTipoBotao.Contornado)
                 OdBotao("Apagar", {
@@ -154,21 +166,10 @@ fun TelaPessoa(d: Dados, nav: Nav, id: Long) {
             "Apagar", { nav.vm.apagarPessoa(id); dialogo = null; nav.voltar(); nav.toasts.mostrar("${pe.nome} apagada.") }, { dialogo = null },
             destrutivo = true,
         )
-        "canal" -> MenuFlutuante({ dialogo = null }, titulo = "Cobrar ${pe.nome} por") {
-            for ((idc, nome) in CANAIS + (null to "Perguntar a cada vez")) OdItemFolha(nome + if (pe.canal == idc) " ✓" else "") {
-                nav.vm.salvarPessoa(pe.copy(canal = idc)); dialogo = null
-            }
-        }
     }
-    if (cobrar && meDeve != null) {
-        val msg = mensagemCobranca(d, pe, meDeve)
-        if (pe.canal != null) { cobrar = false; enviar(contexto, pe.canal, pe.telefone!!, msg) }
-        else FolhaCobrar(pe, { cobrar = false }) { canal, lembrar ->
-            cobrar = false
-            if (lembrar) nav.vm.salvarPessoa(pe.copy(canal = canal))
-            enviar(contexto, canal, pe.telefone!!, msg)
-        }
-    }
+    // Voltando do cadastro da chave Pix: reabre a folha de cobrança.
+    LaunchedEffect(Unit) { if (nav.reabrirCobrar == id) { nav.reabrirCobrar = null; cobrar = true } }
+    if (cobrar && meDeve != null) FolhaCobrar(d, nav, pe, meDeve) { cobrar = false }
 }
 
 /** Saldo de um par com os motivos: os lançamentos e eventos que o formam, com data e valor. */
@@ -190,31 +191,67 @@ private fun PainelPar(d: Dados, s: SaldoPar, outro: String, cor: androidx.compos
     }
 }
 
-val CANAIS = listOf("whatsapp" to "WhatsApp", "telegram" to "Telegram", "sms" to "Mensagem (SMS)", "outro" to "Outro aplicativo")
-fun nomeCanal(c: String?) = CANAIS.firstOrNull { it.first == c }?.second
-
+/**
+ * Folha do Cobrar: formato (Curta | Detalhada), incluir a chave Pix (ou cadastrá-la), prévia ao vivo e os botões de
+ * enviar: WhatsApp e Telegram se a pessoa tiver telefone, e a folha de compartilhar do Android sempre. O formato e a
+ * escolha do Pix ficam guardados para a próxima vez.
+ */
 @Composable
-private fun FolhaCobrar(pe: PessoaEnt, aoFechar: () -> Unit, aoEscolher: (String, Boolean) -> Unit) {
-    var lembrar by remember { mutableStateOf(true) }
-    MenuFlutuante(aoFechar, titulo = "Cobrar ${pe.nome} por") {
-        for ((id, nome) in CANAIS) OdItemFolha(nome) { aoEscolher(id, lembrar) }
-        OdLinhaInterruptor("Lembrar para ${pe.nome}", lembrar, { lembrar = it }, descricao = "Dá para trocar depois na tela da pessoa.")
+private fun FolhaCobrar(d: Dados, nav: Nav, pe: PessoaEnt, s: SaldoPar, aoFechar: () -> Unit) {
+    val contexto = LocalContext.current
+    val prefs = remember { contexto.getSharedPreferences("cobranca", Context.MODE_PRIVATE) }
+    var formato by remember {
+        mutableStateOf(runCatching { FormatoCobranca.valueOf(prefs.getString("formato", null)!!) }.getOrDefault(FormatoCobranca.CURTA))
+    }
+    var incluirPix by remember { mutableStateOf(prefs.getBoolean("incluirPix", true)) }
+    val pix = d.eu?.pix?.takeIf { it.isNotBlank() }
+    val nome = pe.apelido?.takeIf { it.isNotBlank() } ?: pe.nome
+    val msg = Cobranca.mensagem(formato, nome, s.motivos, s.centavos, if (incluirPix) pix else null)
+    val temTelefone = !pe.telefone.isNullOrBlank()
+
+    MenuFlutuante(aoFechar, titulo = "Cobrar ${pe.nome}") {
+        OdSegmentado(listOf(FormatoCobranca.CURTA to "Curta", FormatoCobranca.DETALHADA to "Detalhada"), formato, {
+            formato = it; prefs.edit().putString("formato", it.name).apply()
+        })
+        Spacer(Modifier.height(8.dp))
+        if (pix != null) OdLinhaInterruptor("Incluir minha chave Pix", incluirPix, {
+            incluirPix = it; prefs.edit().putBoolean("incluirPix", it).apply()
+        }, descricao = pix)
+        else OdItemFolha("Cadastrar chave Pix", OdIcones.Somar, navega = true) { aoFechar(); nav.abrir(Tela.ChavePix(voltarCobrando = pe.id)) }
+        Spacer(Modifier.height(8.dp))
+        RotuloCampo("Prévia")
+        PreviaMensagem(msg)
+        Spacer(Modifier.height(12.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (temTelefone) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OdBotao("WhatsApp", { aoFechar(); enviar(contexto, "whatsapp", pe.telefone!!, msg) }, Modifier.weight(1f), tipo = OdTipoBotao.Primario)
+                OdBotao("Telegram", { aoFechar(); enviar(contexto, "telegram", pe.telefone!!, msg) }, Modifier.weight(1f), tipo = OdTipoBotao.Secundario)
+            }
+            OdBotao(
+                "Compartilhar…", { aoFechar(); compartilhar(contexto, msg) }, Modifier.fillMaxWidth(),
+                tipo = if (temTelefone) OdTipoBotao.Contornado else OdTipoBotao.Primario,
+            )
+        }
     }
 }
 
-/** "Oi, B! Pelo Rolê do shopping e pelo Uber, ficou R$ 23,50." */
-fun mensagemCobranca(d: Dados, pe: PessoaEnt, s: SaldoPar): String {
-    val titulos = s.motivos.filter { it.centavos > 0 }.map { m ->
-        when (val o = m.origem) { is Origem.DeEvento -> o.titulo; is Origem.DeLancamento -> o.titulo }
-    }.distinct()
-    val motivos = when {
-        titulos.isEmpty() -> ""
-        titulos.size == 1 -> "Pelo ${titulos[0]}, "
-        titulos.size <= 4 -> "Pelo " + titulos.dropLast(1).joinToString(", pelo ") + " e pelo ${titulos.last()}, "
-        else -> "Pelo " + titulos.take(3).joinToString(", pelo ") + " e outros, "
+/** A mensagem como vai chegar: o que está entre ``` aparece em fonte monoespaçada, como no WhatsApp e no Telegram. */
+@Composable
+private fun PreviaMensagem(msg: String) {
+    val c = OdTema.cores
+    val forma = RoundedCornerShape(OdRaios.controle)
+    Column(Modifier.fillMaxWidth().background(c.superficieAlta, forma).padding(12.dp)) {
+        msg.split("```").forEachIndexed { i, parte ->
+            // Espaço inquebrável depois do R$, para o valor não se separar do símbolo na quebra de linha.
+            val texto = parte.trim('\n').replace("R$ ", "R$\u00A0")
+            if (texto.isEmpty()) return@forEachIndexed
+            if (i % 2 == 1) Text(
+                texto, style = OdTema.tipografia.uiPequeno.copy(fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 16.sp),
+                color = c.texto, softWrap = false, modifier = Modifier.padding(vertical = 4.dp).horizontalScroll(rememberScrollState()),
+            )
+            else Text(texto, style = OdTema.tipografia.ui, color = c.texto)
+        }
     }
-    val nome = pe.apelido?.takeIf { it.isNotBlank() } ?: pe.nome
-    return "Oi, $nome! ${motivos}ficou ${reais(s.centavos)}."
 }
 
 private fun soDigitos(tel: String): String {

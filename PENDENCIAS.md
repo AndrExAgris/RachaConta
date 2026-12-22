@@ -25,3 +25,9 @@ Componentes criados no próprio app (em `app/.../ui/Comum.kt`) seguindo as regra
 - Desfazer também ao fechar e reabrir evento (hoje pede confirmação).
 - Escolher a ordem da lista de saldos (por valor ou por nome).
 - Lembrete para cobrar quem deve há muito tempo.
+
+## Cobrar (v0.4.0)
+
+- O "Cobrar por" lembrado por pessoa (campo `canal`) saiu da tela: a folha do Cobrar agora mostra os botões WhatsApp, Telegram e Compartilhar. O campo continua no banco e no backup, sem uso; dá para reaproveitar (destacar o último app usado) ou remover numa migração futura.
+- SMS não tem botão próprio: vai pela folha de compartilhar do Android.
+- O Open Design não tem ícone de compartilhar; o botão "Compartilhar…" vai sem ícone. Candidato a ícone novo.
