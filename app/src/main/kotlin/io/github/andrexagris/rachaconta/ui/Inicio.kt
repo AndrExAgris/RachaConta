@@ -24,7 +24,6 @@ import androidx.compose.ui.unit.dp
 import io.github.andrexagris.opendesign.OdAjuda
 import io.github.andrexagris.opendesign.OdBotao
 import io.github.andrexagris.opendesign.OdColuna
-import io.github.andrexagris.opendesign.OdFolhaInferior
 import io.github.andrexagris.opendesign.OdIcones
 import io.github.andrexagris.opendesign.OdItemFolha
 import io.github.andrexagris.opendesign.OdPainel
@@ -130,7 +129,7 @@ fun TelaInicio(d: Dados, nav: Nav, barra: @Composable () -> Unit) {
 
 @Composable
 fun MenuNovo(nav: Nav, eventoId: Long?, aoFechar: () -> Unit) {
-    OdFolhaInferior(aoFechar = aoFechar, titulo = "Novo") {
+    MenuFlutuante(aoFechar = aoFechar, titulo = "Novo") {
         OdItemFolha("Gasto", OdIcones.Copiar, navega = true) { aoFechar(); nav.abrir(Tela.FormGasto(null, eventoId)) }
         OdItemFolha("Pagamento", OdIcones.Sucesso, navega = true) { aoFechar(); nav.abrir(Tela.FormPagamento(null, eventoId)) }
         OdItemFolha("Dívida", OdIcones.Seta, navega = true) { aoFechar(); nav.abrir(Tela.FormDivida(null, eventoId)) }

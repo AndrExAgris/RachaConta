@@ -9,6 +9,7 @@ Componentes criados no próprio app (em `app/.../ui/Comum.kt`) seguindo as regra
 - **Campo de valor em dinheiro** (`CampoCentavos`): dígitos entram pela direita, como numa maquininha (1234 → R$ 12,34), com versão grande para o topo de formulário. Vazio fica apagado ("R$ 0,00"), sem parecer preenchido.
 - **Chips de escolha** (`Chip`/`Chips`): seleção de pessoas em fileira que quebra linha. Hoje usa o `FilterChip` do Material 3 com as cores do tema.
 - **Barra de proporção** (`BarraProporcao`): duas quantidades lado a lado (o que eu devo × o que me devem).
+- **Menu flutuante** (`MenuFlutuante`, em `ui/Menu.kt`): as escolhas de uma folha inferior num cartão um pouco abaixo do meio da tela, para o dedo não tampar o que se lê. Substitui o `OdFolhaInferior` em todo o app. Proposta para o Open Design: uma opção de posição no `OdFolhaInferior` ou um componente novo.
 - **Linha de data e hora** (`CampoDataHora`): "Agora · toque para mudar" e, ao tocar, calendário e relógio.
 
 ## Limitações conhecidas

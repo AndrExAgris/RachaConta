@@ -25,7 +25,6 @@ import io.github.andrexagris.opendesign.OdBotao
 import io.github.andrexagris.opendesign.OdBotaoIcone
 import io.github.andrexagris.opendesign.OdColuna
 import io.github.andrexagris.opendesign.OdDialogo
-import io.github.andrexagris.opendesign.OdFolhaInferior
 import io.github.andrexagris.opendesign.OdIcones
 import io.github.andrexagris.opendesign.OdItemFolha
 import io.github.andrexagris.opendesign.OdPainel
@@ -164,7 +163,7 @@ private fun FolhaParticipante(d: Dados, nav: Nav, eventoId: Long, aoFechar: () -
     var nova by remember { mutableStateOf("") }
     val fora = d.ativas.filter { it.id !in d.participantes[eventoId].orEmpty() }
     val repetido = nova.isNotBlank() && d.pessoas.any { it.nome.trim().equals(nova.trim(), ignoreCase = true) }
-    OdFolhaInferior(aoFechar, titulo = "Adicionar participante") {
+    MenuFlutuante(aoFechar, titulo = "Adicionar participante") {
         if (fora.size > 1) OdItemFolha("Todos os que faltam (${fora.size})", OdIcones.Usuarios) {
             fora.forEach { nav.vm.adicionarParticipante(eventoId, it.id) }; aoFechar()
         }

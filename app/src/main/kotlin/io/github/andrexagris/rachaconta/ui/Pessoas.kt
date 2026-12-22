@@ -27,7 +27,6 @@ import io.github.andrexagris.opendesign.OdBotao
 import io.github.andrexagris.opendesign.OdBotaoIcone
 import io.github.andrexagris.opendesign.OdColuna
 import io.github.andrexagris.opendesign.OdDialogo
-import io.github.andrexagris.opendesign.OdFolhaInferior
 import io.github.andrexagris.opendesign.OdIcones
 import io.github.andrexagris.opendesign.OdItemFolha
 import io.github.andrexagris.opendesign.OdLinhaInterruptor
@@ -151,7 +150,7 @@ fun TelaPessoa(d: Dados, nav: Nav, id: Long) {
             "Apagar", { nav.vm.apagarPessoa(id); dialogo = null; nav.voltar(); nav.toasts.mostrar("${pe.nome} apagada.") }, { dialogo = null },
             destrutivo = true,
         )
-        "canal" -> OdFolhaInferior({ dialogo = null }, titulo = "Cobrar ${pe.nome} por") {
+        "canal" -> MenuFlutuante({ dialogo = null }, titulo = "Cobrar ${pe.nome} por") {
             for ((idc, nome) in CANAIS + (null to "Perguntar a cada vez")) OdItemFolha(nome + if (pe.canal == idc) " ✓" else "") {
                 nav.vm.salvarPessoa(pe.copy(canal = idc)); dialogo = null
             }
@@ -193,7 +192,7 @@ fun nomeCanal(c: String?) = CANAIS.firstOrNull { it.first == c }?.second
 @Composable
 private fun FolhaCobrar(pe: PessoaEnt, aoFechar: () -> Unit, aoEscolher: (String, Boolean) -> Unit) {
     var lembrar by remember { mutableStateOf(true) }
-    OdFolhaInferior(aoFechar, titulo = "Cobrar ${pe.nome} por") {
+    MenuFlutuante(aoFechar, titulo = "Cobrar ${pe.nome} por") {
         for ((id, nome) in CANAIS) OdItemFolha(nome) { aoEscolher(id, lembrar) }
         OdLinhaInterruptor("Lembrar para ${pe.nome}", lembrar, { lembrar = it }, descricao = "Dá para trocar depois na tela da pessoa.")
     }

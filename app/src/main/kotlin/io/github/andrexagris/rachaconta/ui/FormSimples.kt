@@ -18,7 +18,6 @@ import io.github.andrexagris.opendesign.OdBotao
 import io.github.andrexagris.opendesign.OdBotaoIcone
 import io.github.andrexagris.opendesign.OdColuna
 import io.github.andrexagris.opendesign.OdDialogo
-import io.github.andrexagris.opendesign.OdFolhaInferior
 import io.github.andrexagris.opendesign.OdIcones
 import io.github.andrexagris.opendesign.OdLinhaOpcao
 import io.github.andrexagris.opendesign.OdTelaApp
@@ -121,7 +120,7 @@ fun FormPagamentoOuDivida(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?,
             Spacer(Modifier.height(24.dp))
         }
     }
-    if (escolherEvento) OdFolhaInferior({ escolherEvento = false }, titulo = "Lançar em qual evento?") {
+    if (escolherEvento) MenuFlutuante({ escolherEvento = false }, titulo = "Lançar em qual evento?") {
         OdLinhaOpcao("Nenhum (conta geral)", eventoId == null, { eventoId = null; escolherEvento = false })
         for (e in d.eventosAbertos) OdLinhaOpcao(e.nome, eventoId == e.id, {
             eventoId = e.id

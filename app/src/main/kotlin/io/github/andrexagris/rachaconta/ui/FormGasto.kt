@@ -26,7 +26,6 @@ import io.github.andrexagris.opendesign.OdBotaoIcone
 import io.github.andrexagris.opendesign.OdBotaoPasso
 import io.github.andrexagris.opendesign.OdColuna
 import io.github.andrexagris.opendesign.OdDialogo
-import io.github.andrexagris.opendesign.OdFolhaInferior
 import io.github.andrexagris.opendesign.OdIcones
 import io.github.andrexagris.opendesign.OdItemFolha
 import io.github.andrexagris.opendesign.OdLinhaOpcao
@@ -196,7 +195,7 @@ fun FormGasto(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?) {
         }
     }
 
-    if (escolherEvento) OdFolhaInferior({ escolherEvento = false }, titulo = "Lançar em qual evento?") {
+    if (escolherEvento) MenuFlutuante({ escolherEvento = false }, titulo = "Lançar em qual evento?") {
         OdLinhaOpcao("Nenhum (conta geral)", eventoId == null, { eventoId = null; escolherEvento = false })
         for (e in d.eventosAbertos) OdLinhaOpcao(e.nome, eventoId == e.id, {
             eventoId = e.id
