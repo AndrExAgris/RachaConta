@@ -1,5 +1,15 @@
 package io.github.andrexagris.rachaconta.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import io.github.andrexagris.opendesign.OdRaios
+import io.github.andrexagris.opendesign.odClicavel
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -73,12 +83,13 @@ fun TelaEvento(d: Dados, nav: Nav, id: Long) {
                         }
                         ValorGrande(reais(d.totalGastoEvento(id)), OdTema.cores.texto)
                     }
-                    Spacer(Modifier.height(8.dp))
-                    Chips {
-                        for (pid in parts) Chip(d.nome(pid), false, { if (aberto) tirar = pid })
-                        if (aberto) Chip("Participante", false, { dialogo = "participante" }, icone = OdIcones.Somar)
+                    Spacer(Modifier.height(12.dp))
+                    // Ações do evento no próprio cartão: adicionar lançamento e participantes.
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (aberto) OdBotao("Adicionar", { menu = true }, Modifier.weight(1f), tipo = OdTipoBotao.Primario, icone = OdIcones.Somar)
+                        CaixaParticipantes(parts.size, Modifier.weight(1f)) { dialogo = "participantes" }
                     }
-                    if (parts.isEmpty()) Nota("Adicione quem estava no rolê.")
+                    if (parts.isEmpty() && aberto) Nota("Adicione quem estava no rolê em Participantes.")
                 }
                 if (pendentes.isNotEmpty()) Nota(
                     (if (pendentes.size == 1) "1 gasto ainda em aberto" else "${pendentes.size} gastos ainda em aberto") +
@@ -86,7 +97,7 @@ fun TelaEvento(d: Dados, nav: Nav, id: Long) {
                 )
                 OdSegmentado(listOf("lancamentos" to "Lançamentos", "acerto" to "Acerto"), aba, { aba = it })
                 if (aba == "lancamentos") {
-                    if (lancs.isEmpty()) OdVazio(OdIcones.Copiar, "Nenhum lançamento", "Toque em + para lançar o primeiro gasto do evento.")
+                    if (lancs.isEmpty()) OdVazio(OdIcones.Copiar, "Nenhum lançamento", "Toque em Adicionar para lançar o primeiro gasto do evento.")
                     else OdPainel {
                         for (l in lancs) LinhaValor(l.titulo, d.resumo(l), reais(l.total), icone = iconeTipo(l.tipo), etiqueta = etiquetaPendente(l)) { nav.editar(d, l.id) }
                     }
@@ -102,12 +113,8 @@ fun TelaEvento(d: Dados, nav: Nav, id: Long) {
                     else OdPainel { for (l in linhas) LinhaValor("${d.quem(l.devedor, true)} deve a ${d.quem(l.credor)}", e.nome, reais(l.centavos), corPagar()) }
                     OdBotao("Reabrir evento", { dialogo = "reabrir" }, Modifier.fillMaxWidth(), tipo = OdTipoBotao.Contornado)
                 }
-                Spacer(Modifier.height(72.dp))
+                Spacer(Modifier.height(24.dp))
             }
-            if (aberto) FloatingActionButton(
-                onClick = { menu = true }, modifier = Modifier.align(Alignment.BottomEnd).padding(p).padding(16.dp),
-                containerColor = OdTema.cores.primaria.cor, contentColor = OdTema.cores.primaria.sobre,
-            ) { Icon(OdIcones.Somar, "Novo lançamento no evento") }
         }
     }
     if (menu) MenuNovo(nav, eventoId = id) { menu = false }
@@ -144,7 +151,7 @@ fun TelaEvento(d: Dados, nav: Nav, id: Long) {
             "Apagar", { dialogo = null; nav.vm.apagarEvento(id); nav.voltar(); nav.toasts.mostrar("${e.nome} apagado.") }, { dialogo = null },
             destrutivo = true,
         )
-        "participante" -> FolhaParticipante(d, nav, id) { dialogo = null }
+        "participantes" -> MenuParticipantes(d, nav, e, aoTirar = { tirar = it }) { dialogo = null }
     }
     tirar?.let { pid ->
         val usado = lancs.any { pid in it.pagadores || pid in it.participantes }
@@ -157,23 +164,65 @@ fun TelaEvento(d: Dados, nav: Nav, id: Long) {
     }
 }
 
-/** Adicionar participante da lista ou criar uma pessoa nova ali mesmo. */
+/** Caixa "Participantes" com a quantidade; tocar abre a lista. */
 @Composable
-private fun FolhaParticipante(d: Dados, nav: Nav, eventoId: Long, aoFechar: () -> Unit) {
-    var nova by remember { mutableStateOf("") }
-    val fora = d.ativas.filter { it.id !in d.participantes[eventoId].orEmpty() }
-    val repetido = nova.isNotBlank() && d.pessoas.any { it.nome.trim().equals(nova.trim(), ignoreCase = true) }
-    MenuFlutuante(aoFechar, titulo = "Adicionar participante") {
-        if (fora.size > 1) OdItemFolha("Todos os que faltam (${fora.size})", OdIcones.Usuarios) {
-            fora.forEach { nav.vm.adicionarParticipante(eventoId, it.id) }; aoFechar()
+private fun CaixaParticipantes(n: Int, modifier: Modifier, aoTocar: () -> Unit) {
+    val c = OdTema.cores
+    val forma = RoundedCornerShape(OdRaios.controle)
+    Row(
+        modifier.heightIn(min = 48.dp).clip(forma).background(c.superficieAlta, forma).border(1.dp, c.borda, forma)
+            .odClicavel(aoTocar, rotulo = "Ver participantes").padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(OdIcones.Usuarios, null, Modifier.size(20.dp), tint = c.texto2)
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f)) {
+            Text("Participantes", style = OdTema.tipografia.uiPequeno, color = c.texto2)
+            Text(if (n == 0) "Ninguém ainda" else plural(n, "pessoa", "pessoas"), style = OdTema.tipografia.uiMedio, color = c.texto)
         }
-        for (pe in fora) OdItemFolha(pe.nome) { nav.vm.adicionarParticipante(eventoId, pe.id); aoFechar() }
-        Column(Modifier.padding(16.dp)) {
+        Icon(OdIcones.Seta, null, Modifier.size(16.dp), tint = c.texto3)
+    }
+}
+
+/**
+ * Lista das pessoas do evento. Evento aberto: tocar numa pessoa oferece tirar do evento, e embaixo dá para adicionar
+ * alguém da lista de pessoas ou criar uma pessoa nova ali mesmo.
+ */
+@Composable
+private fun MenuParticipantes(d: Dados, nav: Nav, e: EventoEnt, aoTirar: (Long) -> Unit, aoFechar: () -> Unit) {
+    var nova by remember { mutableStateOf("") }
+    var adicionando by remember { mutableStateOf(false) }
+    val dentro = d.participantes[e.id].orEmpty().sortedWith(d.ordem)
+    val fora = d.ativas.filter { it.id !in dentro }
+    val repetido = nova.isNotBlank() && d.pessoas.any { it.nome.trim().equals(nova.trim(), ignoreCase = true) }
+    MenuFlutuante(aoFechar, titulo = if (adicionando) "Adicionar participante" else "Participantes (${dentro.size})") {
+        if (!adicionando) {
+            if (dentro.isEmpty()) Nota("Ninguém no evento ainda.")
+            for (pid in dentro) LinhaValor(
+                d.nome(pid) + if (pid == d.euId) " (você)" else "", if (!e.fechado) "Tocar para tirar do evento" else null, null,
+                aoTocar = if (!e.fechado) ({ aoFechar(); aoTirar(pid) }) else null,
+            )
+            if (!e.fechado) {
+                Spacer(Modifier.height(8.dp))
+                OdBotao("Adicionar participante", { adicionando = true }, Modifier.fillMaxWidth(), tipo = OdTipoBotao.Secundario, icone = OdIcones.Somar)
+            }
+        } else {
+            if (fora.size > 1) OdItemFolha("Todos os que faltam (${fora.size})", OdIcones.Usuarios) {
+                fora.forEach { nav.vm.adicionarParticipante(e.id, it.id) }; adicionando = false
+            }
+            for (pe in fora) OdItemFolha(pe.nome) { nav.vm.adicionarParticipante(e.id, pe.id); adicionando = false }
+            if (fora.isEmpty()) Nota("Todas as pessoas já estão no evento. Crie uma nova abaixo.")
+            Spacer(Modifier.height(8.dp))
             CampoTexto(nova, { nova = it }, "Pessoa nova", erro = if (repetido) "Já existe alguém com esse nome" else null)
-            OdBotao("Criar e adicionar", {
-                nav.vm.salvarPessoa(PessoaEnt(nome = nova.trim())) { novoId -> nav.vm.adicionarParticipante(eventoId, novoId) }
-                aoFechar()
-            }, habilitado = nova.isNotBlank() && !repetido, tipo = OdTipoBotao.Primario)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OdBotao("Voltar", { adicionando = false }, tipo = OdTipoBotao.Terciario)
+                OdBotao("Criar e adicionar", {
+                    val nome = nova.trim()
+                    nav.vm.salvarPessoa(PessoaEnt(nome = nome)) { novoId -> nav.vm.adicionarParticipante(e.id, novoId) }
+                    nova = ""; adicionando = false
+                    nav.toasts.mostrar("$nome adicionada ao evento.")
+                }, habilitado = nova.isNotBlank() && !repetido, tipo = OdTipoBotao.Primario)
+            }
         }
     }
 }
