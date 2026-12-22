@@ -43,6 +43,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
+import io.github.andrexagris.rachaconta.logica.Valor
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -67,25 +74,22 @@ import kotlin.math.abs
 private val BR = Locale.forLanguageTag("pt-BR")
 
 /** R$ 1.234,56 (sempre o valor absoluto; o sentido vai no texto). */
-fun reais(centavos: Long): String {
-    val v = abs(centavos)
-    val inteiro = (v / 100).toString().reversed().chunked(3).joinToString(".").reversed()
-    return "R$ $inteiro,${(v % 100).toString().padStart(2, '0')}"
-}
+fun reais(centavos: Long): String = Valor.formatar(centavos)
 
 fun data(ms: Long): String = SimpleDateFormat("dd/MM/yyyy", BR).format(Date(ms))
 fun dataHora(ms: Long): String = SimpleDateFormat("dd/MM/yyyy 'às' HH:mm", BR).format(Date(ms))
 
 /** Lê "1234" (só dígitos, centavos) como 1234 centavos. */
-fun digitosParaCentavos(d: String): Long = d.filter { it.isDigit() }.take(11).toLongOrNull() ?: 0L
+fun digitosParaCentavos(d: String): Long = Valor.centavos(d)
 
 /** Cores do sentido do saldo, conforme o Open Design: verde para quem tem a receber, laranja para quem tem a pagar. */
 @Composable fun corReceber(): Color = OdTema.cores.sucesso.texto
 @Composable fun corPagar(): Color = OdTema.cores.familias[io.github.andrexagris.opendesign.OdCor.Laranja.ordinal].texto
 
 /**
- * Valor em centavos digitado como numa maquininha: cada dígito entra pela direita (1 → R$ 0,01; 1234 → R$ 12,34).
- * Vazio mostra "R$ 0,00" apagado, sem parecer preenchido. [grande] = o valor do topo do formulário.
+ * Valor em dinheiro. Guarda só os dígitos dos centavos e mostra "R$ 1.234,56"; o cursor pode ir para qualquer ponto
+ * do número para apagar ou inserir um dígito ali. Vazio mostra "R$ 0,00" apagado, sem parecer preenchido.
+ * [grande] = o valor do topo do formulário.
  */
 @Composable
 fun CampoCentavos(
@@ -99,28 +103,51 @@ fun CampoCentavos(
     val c = OdTema.cores
     val foco = remember { FocusRequester() }
     if (focar) LaunchedEffect(Unit) { foco.requestFocus() }
-    val vazio = digitosParaCentavos(digitos) == 0L
-    val estilo = if (grande) OdTema.tipografia.displayMd.copy(fontWeight = FontWeight.SemiBold) else OdTema.tipografia.titleMd
+    var campo by remember { mutableStateOf(TextFieldValue(digitos, TextRange(digitos.length))) }
+    // Mudança vinda de fora (ex.: trocar o modo da divisão limpa o valor): leva o cursor para o fim.
+    if (campo.text != digitos) campo = TextFieldValue(digitos, TextRange(digitos.length))
+    val estilo = (if (grande) OdTema.tipografia.displayMd.copy(fontWeight = FontWeight.SemiBold) else OdTema.tipografia.titleMd)
+        .copy(fontFeatureSettings = "tnum")
     BasicTextField(
-        value = digitos,
-        onValueChange = { novo -> aoMudar(novo.filter { it.isDigit() }.trimStart('0').take(11)) },
+        value = campo,
+        onValueChange = { novo ->
+            if (novo.text.filter { it.isDigit() }.trimStart('0').length > Valor.MAX_DIGITOS) return@BasicTextField
+            val (texto, cursor) = Valor.limpar(novo.text, novo.selection.end)
+            campo = TextFieldValue(texto, TextRange(cursor))
+            if (texto != digitos) aoMudar(texto)
+        },
         modifier = modifier.focusRequester(foco),
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
-        textStyle = TextStyle(color = Color.Transparent),
-        cursorBrush = SolidColor(Color.Transparent),
-        decorationBox = { campo ->
+        textStyle = estilo.copy(color = c.texto),
+        cursorBrush = SolidColor(c.primaria.cor),
+        visualTransformation = TransformacaoValor,
+        decorationBox = { interno ->
             Column {
                 if (rotulo != null) Text(rotulo, style = OdTema.tipografia.uiPequeno, color = c.texto2)
                 Box(
                     Modifier.then(if (grande) Modifier else Modifier.background(c.superficieAlta, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 6.dp)),
                 ) {
-                    Text(reais(digitosParaCentavos(digitos)), style = estilo, color = if (vazio) c.texto3 else c.texto)
-                    Box(Modifier.size(1.dp)) { campo() }
+                    if (digitos.isEmpty()) Text("R$ 0,00", style = estilo, color = c.texto3)
+                    interno()
                 }
             }
         },
     )
+}
+
+/** Mostra os dígitos guardados como "R$ 1.234,56" e converte a posição do cursor nos dois sentidos. */
+private object TransformacaoValor : VisualTransformation {
+    override fun filter(text: AnnotatedString): TransformedText {
+        val d = text.text
+        return TransformedText(
+            AnnotatedString(Valor.mostrar(d)),
+            object : OffsetMapping {
+                override fun originalToTransformed(offset: Int) = Valor.paraMostrado(d, offset)
+                override fun transformedToOriginal(offset: Int) = Valor.paraGuardado(d, offset)
+            },
+        )
+    }
 }
 
 @Composable
