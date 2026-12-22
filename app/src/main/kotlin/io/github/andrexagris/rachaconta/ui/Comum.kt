@@ -330,3 +330,6 @@ fun ValorGrande(texto: String, cor: Color) {
 /** Nome para frases: "você" no lugar de "Eu" ("Você deve R$ 15,00 a Ana", "Bruno deve a você"). [inicio]: com maiúscula. */
 fun Dados.quem(id: Long, inicio: Boolean = false): String =
     if (id == euId) (if (inicio) "Você" else "você") else nome(id)
+
+/** "1 pessoa", "3 pessoas". */
+fun plural(n: Int, um: String, varios: String) = "$n ${if (n == 1) um else varios}"

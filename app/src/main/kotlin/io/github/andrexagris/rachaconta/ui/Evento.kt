@@ -141,7 +141,7 @@ fun TelaEvento(d: Dados, nav: Nav, id: Long) {
             "Reabrir", { dialogo = null; nav.vm.reabrirEvento(e); nav.toasts.mostrar("${e.nome} reaberto.") }, { dialogo = null },
         )
         "apagar" -> OdDialogo(
-            "Apagar ${e.nome}?", "Apaga o evento e todos os ${lancs.size} lançamentos dele" + (if (e.fechado) ", e a linha na conta geral" else "") + ". Isso não se desfaz.",
+            "Apagar ${e.nome}?", "Apaga o evento e " + (if (lancs.size == 1) "o lançamento dele" else "os ${lancs.size} lançamentos dele") + (if (e.fechado) ", e a linha na conta geral" else "") + ". Isso não se desfaz.",
             "Apagar", { dialogo = null; nav.vm.apagarEvento(id); nav.voltar(); nav.toasts.mostrar("${e.nome} apagado.") }, { dialogo = null },
             destrutivo = true,
         )
@@ -209,8 +209,8 @@ private fun ListaAcerto(
     OdSegmentado(listOf("direto" to "Direto", "otimizado" to "Otimizado"), modo, { modo = it })
     val lista = if (modo == "direto") direto else otimizado
     OdAjuda(
-        if (modo == "direto") "Cada par acerta o próprio saldo: ${direto.size} transferência${if (direto.size == 1) "" else "s"}."
-        else "O menor número de transferências: ${otimizado.size}, em vez de ${direto.size}. Pode ligar quem não saiu junto.",
+        if (modo == "direto") "Cada par acerta o próprio saldo: ${plural(direto.size, "transferência", "transferências")}."
+        else "O menor número de transferências: ${otimizado.size} em vez de ${direto.size}. Pode ligar quem não saiu junto.",
     )
     if (lista.isEmpty()) OdVazio(OdIcones.Sucesso, "Tudo acertado", "Ninguém deve nada a ninguém aqui.")
     else OdPainel {

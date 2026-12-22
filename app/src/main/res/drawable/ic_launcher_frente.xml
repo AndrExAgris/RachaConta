@@ -1,5 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Ícone: uma conta (recibo) cortada na diagonal em duas metades, nas cores do Open Design (laranja e verde-petróleo). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFF27A2A" android:pathData="M40,30 L68,30 L68,78 L64,75 L60,78 L56,75 L52,78 L48,75 L44,78 L40,75 Z" />
+    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.66" android:scaleY="0.66">
+    <group android:translateX="-2.5" android:translateY="-2.5">
+        <path android:fillColor="#FFE85D02" android:pathData="M34,26 L74,26 L74,44 L34,62 Z" />
+        <path android:fillColor="#FF823B15" android:pathData="M40,32 L68,32 L68,35.5 L40,35.5 Z M40,39.5 L60,39.5 L60,43 L40,43 Z" />
+    </group>
+    <group android:translateX="2.5" android:translateY="2.5">
+        <path android:fillColor="#FF01A796" android:pathData="M34,62 L74,44 L74,80 L69,76 L64,80 L59,76 L54,80 L49,76 L44,80 L39,76 L34,80 Z" />
+        <path android:fillColor="#FF215E55" android:pathData="M50,63 L68,63 L68,66.5 L50,66.5 Z M44,70 L68,70 L68,73.5 L44,73.5 Z" />
+    </group>
+    </group>
 </vector>

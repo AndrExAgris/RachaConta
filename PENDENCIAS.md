@@ -1,3 +1,26 @@
 # Pendências
 
 Itens adiados e ideias para depois.
+
+## Candidatos ao Open Design
+
+Componentes criados no próprio app (em `app/.../ui/Comum.kt`) seguindo as regras do Open Design, porque o design system ainda não tem:
+
+- **Campo de valor em dinheiro** (`CampoCentavos`): dígitos entram pela direita, como numa maquininha (1234 → R$ 12,34), com versão grande para o topo de formulário. Vazio fica apagado ("R$ 0,00"), sem parecer preenchido.
+- **Chips de escolha** (`Chip`/`Chips`): seleção de pessoas em fileira que quebra linha. Hoje usa o `FilterChip` do Material 3 com as cores do tema.
+- **Barra de proporção** (`BarraProporcao`): duas quantidades lado a lado (o que eu devo × o que me devem).
+- **Linha de data e hora** (`CampoDataHora`): "Agora · toque para mudar" e, ao tocar, calendário e relógio.
+
+## Limitações conhecidas
+
+- **Telegram:** o Telegram não aceita abrir uma conversa por número já com o texto. O Cobrar abre o Telegram com a mensagem pronta e a pessoa escolhe a conversa.
+- **WhatsApp:** números sem código do país recebem +55 (Brasil). Telefone de outro país precisa ser salvo com o "+".
+- **Importar dos contatos:** o seletor mostra só contatos com telefone, porque é o que dá para ler sem pedir permissão de ler a agenda.
+- **Pessoa sem saldo, mas com histórico:** só dá para arquivar, não apagar, para não mudar lançamentos antigos.
+- **Testes de interface:** há testes unitários da lógica (saldos, acerto, eventos, centavos e o cenário do mês) e do backup. Não há testes instrumentados de tela.
+
+## Ideias para depois
+
+- Desfazer também ao fechar e reabrir evento (hoje pede confirmação).
+- Escolher a ordem da lista de saldos (por valor ou por nome).
+- Lembrete para cobrar quem deve há muito tempo.

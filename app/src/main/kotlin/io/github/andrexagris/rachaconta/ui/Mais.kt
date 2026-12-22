@@ -79,7 +79,7 @@ fun TelaMais(prefs: OdPreferencias, aoMudarPrefs: (OdPreferencias) -> Unit, nav:
     paraImportar?.let { b ->
         OdDialogo(
             "Substituir todos os dados?",
-            "O arquivo tem ${b.pessoas.size} pessoas, ${b.eventos.size} eventos e ${b.lancamentos.size} lançamentos. Os dados atuais serão apagados. Exporte antes, se quiser guardá-los.",
+            "O arquivo tem ${plural(b.pessoas.size, "pessoa", "pessoas")}, ${plural(b.eventos.size, "evento", "eventos")} e ${plural(b.lancamentos.size, "lançamento", "lançamentos")}. Os dados atuais serão apagados. Exporte antes, se quiser guardá-los.",
             "Substituir",
             {
                 paraImportar = null
