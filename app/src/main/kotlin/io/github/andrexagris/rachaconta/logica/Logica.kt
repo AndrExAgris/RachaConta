@@ -1,0 +1,298 @@
+package io.github.andrexagris.rachaconta.logica
+
+import java.text.Collator
+import java.util.Locale
+
+/*
+ * Cálculo puro do Racha Conta: divisão, dívidas entre pares, saldos e acerto.
+ * Todo valor está em centavos inteiros (Long). Nada aqui depende do Android.
+ */
+
+enum class Tipo { GASTO, PAGAMENTO, DIVIDA }
+
+enum class ModoDivisao { IGUAL, VALORES, PARTES }
+
+/**
+ * Um lançamento, já no formato do cálculo.
+ * - Gasto: [pagadores] (pessoa → centavos pagos) e [participantes] (pessoa → valor; no modo Igual o valor é ignorado,
+ *   em Valores são centavos e em Partes é o peso).
+ * - Pagamento "A pagou X para B": pagador A, participante B. Abate o que A deve a B.
+ * - Dívida "A deve X a B": pagador B, participante A.
+ * Sem pagador ou sem participante, o lançamento está pendente (ainda não pago / divisão em aberto) e não gera dívida.
+ */
+data class Lancamento(
+    val id: Long,
+    val tipo: Tipo,
+    val titulo: String,
+    val total: Long,
+    val dataHora: Long,
+    val eventoId: Long?,
+    val modo: ModoDivisao,
+    val pagadores: Map<Long, Long>,
+    val participantes: Map<Long, Long>,
+) {
+    val pendente: Boolean get() = pagadores.isEmpty() || participantes.isEmpty()
+    val semPagador: Boolean get() = pagadores.isEmpty()
+}
+
+/** De onde vem uma dívida: um lançamento ou a linha deixada por um evento fechado. */
+sealed interface Origem {
+    val titulo: String
+    val data: Long
+
+    data class DeLancamento(val id: Long, override val titulo: String, override val data: Long, val tipo: Tipo) : Origem
+    data class DeEvento(val eventoId: Long, override val titulo: String, override val data: Long) : Origem
+}
+
+/** "devedor deve centavos a credor", por causa de [origem]. */
+data class Movimento(val devedor: Long, val credor: Long, val centavos: Long, val origem: Origem)
+
+/** Um motivo do saldo de um par: [centavos] positivo aumenta o que o devedor do par deve ao credor. */
+data class Motivo(val origem: Origem, val centavos: Long)
+
+/** Saldo compensado de um par: [devedor] deve [centavos] a [credor] (sempre > 0), e os lançamentos que o formam. */
+data class SaldoPar(val devedor: Long, val credor: Long, val centavos: Long, val motivos: List<Motivo>)
+
+data class Transferencia(val de: Long, val para: Long, val centavos: Long)
+
+/** Ordem alfabética em português (sem diferenciar acento e maiúscula), com o id para desempatar. */
+class Ordem(private val nomes: Map<Long, String>) : Comparator<Long> {
+    private val collator = Collator.getInstance(Locale.forLanguageTag("pt-BR")).apply { strength = Collator.PRIMARY }
+    override fun compare(a: Long, b: Long): Int {
+        val c = collator.compare(nomes[a] ?: "", nomes[b] ?: "")
+        return if (c != 0) c else a.compareTo(b)
+    }
+}
+
+object Divisao {
+    /**
+     * Parte de cada participante no total. Quando não fecha nos centavos, o que sobra vai todo para a primeira pessoa
+     * da divisão em ordem alfabética (no modo Partes, a primeira com peso). No modo Valores, devolve os valores como estão.
+     */
+    fun partes(total: Long, modo: ModoDivisao, participantes: Map<Long, Long>, ordem: Ordem): Map<Long, Long> {
+        if (participantes.isEmpty()) return emptyMap()
+        val ids = participantes.keys.sortedWith(ordem)
+        return when (modo) {
+            ModoDivisao.VALORES -> participantes
+            ModoDivisao.IGUAL -> {
+                val base = total / ids.size
+                val resto = total - base * ids.size
+                ids.associateWith { if (it == ids.first()) base + resto else base }
+            }
+            ModoDivisao.PARTES -> {
+                val soma = ids.sumOf { participantes.getValue(it).coerceAtLeast(0) }
+                if (soma == 0L) return ids.associateWith { 0L }
+                val r = ids.associateWith { total * participantes.getValue(it).coerceAtLeast(0) / soma }.toMutableMap()
+                val resto = total - r.values.sum()
+                val primeiro = ids.first { participantes.getValue(it) > 0 }
+                r[primeiro] = r.getValue(primeiro) + resto
+                r
+            }
+        }
+    }
+
+    /** Quem recebe o centavo que sobra, ou null se a divisão fecha exata (para a prévia mostrar). */
+    fun quemFicaComOResto(total: Long, modo: ModoDivisao, participantes: Map<Long, Long>, ordem: Ordem): Long? {
+        if (participantes.isEmpty() || modo == ModoDivisao.VALORES) return null
+        val ids = participantes.keys.sortedWith(ordem)
+        return when (modo) {
+            ModoDivisao.IGUAL -> if (total % ids.size != 0L) ids.first() else null
+            else -> {
+                val soma = ids.sumOf { participantes.getValue(it).coerceAtLeast(0) }
+                if (soma == 0L) null
+                else if (ids.sumOf { total * participantes.getValue(it).coerceAtLeast(0) / soma } != total) ids.first { participantes.getValue(it) > 0 }
+                else null
+            }
+        }
+    }
+
+    /**
+     * Dívidas criadas por um lançamento: cada participante deve sua parte a quem pagou; com vários pagadores, na
+     * proporção do que cada um pagou (o centavo que sobra vai para o primeiro pagador em ordem alfabética).
+     * Quem pagou não deve a si mesmo. Lançamento pendente não gera nada.
+     */
+    fun movimentos(l: Lancamento, ordem: Ordem): List<Movimento> {
+        if (l.pendente) return emptyList()
+        val origem = Origem.DeLancamento(l.id, l.titulo, l.dataHora, l.tipo)
+        val partes = partes(l.total, l.modo, l.participantes, ordem)
+        val pagadores = l.pagadores.keys.sortedWith(ordem)
+        val totalPago = l.pagadores.values.sum()
+        if (totalPago <= 0L) return emptyList()
+        // Matriz participante × pagador proporcional (arredondada para baixo); os centavos que faltam são
+        // distribuídos em ordem alfabética, de modo que cada participante deve exatamente a sua parte e cada
+        // pagador recebe exatamente o que pagou.
+        val participantes = partes.keys.sortedWith(ordem)
+        val m = mutableMapOf<Pair<Long, Long>, Long>()
+        for (p in participantes) for (q in pagadores) m[p to q] = partes.getValue(p) * l.pagadores.getValue(q) / totalPago
+        val faltaLinha = participantes.associateWith { p -> partes.getValue(p) - pagadores.sumOf { m.getValue(p to it) } }.toMutableMap()
+        val faltaColuna = pagadores.associateWith { q -> l.pagadores.getValue(q) - participantes.sumOf { m.getValue(it to q) } }.toMutableMap()
+        var i = 0; var j = 0
+        while (i < participantes.size && j < pagadores.size) {
+            val p = participantes[i]; val q = pagadores[j]
+            val v = minOf(faltaLinha.getValue(p), faltaColuna.getValue(q))
+            if (v > 0) { m[p to q] = m.getValue(p to q) + v; faltaLinha[p] = faltaLinha.getValue(p) - v; faltaColuna[q] = faltaColuna.getValue(q) - v }
+            if (faltaLinha.getValue(p) <= 0) i++ else j++
+        }
+        val saida = mutableListOf<Movimento>()
+        for ((pq, v) in m) if (pq.first != pq.second && v > 0) saida += Movimento(pq.first, pq.second, v, origem)
+        return saida
+    }
+}
+
+object Saldos {
+    /** Junta todos os movimentos de cada par e compensa: se A deve 20 a B e B deve 12 a A, fica A deve 8 a B. */
+    fun pares(movimentos: List<Movimento>, ordem: Ordem): List<SaldoPar> {
+        val porPar = movimentos.groupBy { minOf(it.devedor, it.credor) to maxOf(it.devedor, it.credor) }
+        val saida = mutableListOf<SaldoPar>()
+        for ((par, movs) in porPar) {
+            val (a, b) = par
+            // saldo > 0: a deve a b
+            val saldo = movs.sumOf { if (it.devedor == a) it.centavos else -it.centavos }
+            if (saldo == 0L) continue
+            val devedor = if (saldo > 0) a else b
+            val credor = if (saldo > 0) b else a
+            val motivos = movs.groupBy { it.origem }.map { (origem, ms) ->
+                Motivo(origem, ms.sumOf { if (it.devedor == devedor) it.centavos else -it.centavos })
+            }.filter { it.centavos != 0L }.sortedByDescending { it.origem.data }
+            saida += SaldoPar(devedor, credor, kotlin.math.abs(saldo), motivos)
+        }
+        return saida.sortedWith(compareBy<SaldoPar, Long>(ordem) { it.devedor }.thenBy(ordem) { it.credor })
+    }
+
+    /** Todos os motivos de um par (mesmo que o saldo final dê zero), do ponto de vista de [devedor] → [credor]. */
+    fun motivosDoPar(movimentos: List<Movimento>, devedor: Long, credor: Long): List<Motivo> =
+        movimentos.filter { (it.devedor == devedor && it.credor == credor) || (it.devedor == credor && it.credor == devedor) }
+            .groupBy { it.origem }
+            .map { (o, ms) -> Motivo(o, ms.sumOf { if (it.devedor == devedor) it.centavos else -it.centavos }) }
+            .filter { it.centavos != 0L }
+            .sortedByDescending { it.origem.data }
+
+    /** Saldo líquido de cada pessoa: positivo = tem a receber, negativo = tem a pagar. A soma é sempre zero. */
+    fun liquidos(movimentos: List<Movimento>): Map<Long, Long> {
+        val r = mutableMapOf<Long, Long>()
+        for (m in movimentos) {
+            r[m.credor] = (r[m.credor] ?: 0) + m.centavos
+            r[m.devedor] = (r[m.devedor] ?: 0) - m.centavos
+        }
+        return r
+    }
+}
+
+object Acerto {
+    /** Limite para procurar o mínimo exato de transferências; acima disso, fica o guloso. */
+    const val LIMITE_EXATO = 12
+
+    /** Modo Direto: cada par acerta o próprio saldo. */
+    fun direto(pares: List<SaldoPar>): List<Transferencia> = pares.map { Transferencia(it.devedor, it.credor, it.centavos) }
+
+    /**
+     * Modo Otimizado: com até [LIMITE_EXATO] pessoas com saldo, separa no máximo de subgrupos que se zeram sozinhos
+     * (o mínimo exato de transferências é n − número de subgrupos) e acerta cada subgrupo ligando o maior devedor ao
+     * maior credor. Acima disso, só o guloso. Sempre no máximo n − 1 transferências.
+     */
+    fun otimizado(saldos: Map<Long, Long>, ordem: Ordem): List<Transferencia> {
+        val ids = saldos.filterValues { it != 0L }.keys.sortedWith(ordem)
+        if (ids.isEmpty()) return emptyList()
+        if (ids.size > LIMITE_EXATO) return guloso(ids.associateWith { saldos.getValue(it) }, ordem)
+        val grupos = subgruposQueZeram(ids.map { saldos.getValue(it) })
+        return grupos.flatMap { g -> guloso(g.associate { ids[it] to saldos.getValue(ids[it]) }, ordem) }
+    }
+
+    /** Liga repetidamente o maior devedor ao maior credor. */
+    fun guloso(saldos: Map<Long, Long>, ordem: Ordem): List<Transferencia> {
+        val s = saldos.filterValues { it != 0L }.toMutableMap()
+        val saida = mutableListOf<Transferencia>()
+        while (true) {
+            val devedor = s.filterValues { it < 0 }.entries
+                .sortedWith(compareBy<Map.Entry<Long, Long>> { it.value }.thenBy(ordem) { it.key }).firstOrNull() ?: break
+            val credor = s.filterValues { it > 0 }.entries
+                .sortedWith(compareByDescending<Map.Entry<Long, Long>> { it.value }.thenBy(ordem) { it.key }).firstOrNull() ?: break
+            val v = minOf(-devedor.value, credor.value)
+            saida += Transferencia(devedor.key, credor.key, v)
+            s[devedor.key] = devedor.value + v
+            s[credor.key] = credor.value - v
+            if (s[devedor.key] == 0L) s.remove(devedor.key)
+            if (s[credor.key] == 0L) s.remove(credor.key)
+        }
+        return saida
+    }
+
+    /**
+     * Partição dos índices no máximo de subgrupos de soma zero (programação dinâmica sobre subconjuntos).
+     * dp[m] = maior número de subgrupos de soma zero em que dá para separar m (para m de soma zero).
+     */
+    internal fun subgruposQueZeram(valores: List<Long>): List<List<Int>> {
+        val n = valores.size
+        val total = 1 shl n
+        val soma = LongArray(total)
+        for (m in 1 until total) {
+            val bit = Integer.numberOfTrailingZeros(m)
+            soma[m] = soma[m and (m - 1)] + valores[bit]
+        }
+        val dp = IntArray(total)
+        for (m in 1 until total) {
+            var melhor = 0
+            var resto = m
+            while (resto != 0) {
+                val bit = resto and -resto
+                melhor = maxOf(melhor, dp[m xor bit])
+                resto = resto xor bit
+            }
+            dp[m] = melhor + if (soma[m] == 0L) 1 else 0
+        }
+        // Reconstrução: tira um subgrupo de soma zero de cada vez sem perder subgrupos.
+        val grupos = mutableListOf<List<Int>>()
+        var restante = total - 1
+        while (restante != 0) {
+            var escolhido = restante
+            var sub = restante
+            while (sub != 0) {
+                if (sub != restante && soma[sub] == 0L && dp[restante xor sub] == dp[restante] - 1 &&
+                    Integer.bitCount(sub) < Integer.bitCount(escolhido)
+                ) escolhido = sub
+                sub = (sub - 1) and restante
+            }
+            grupos += (0 until n).filter { escolhido and (1 shl it) != 0 }
+            restante = restante xor escolhido
+        }
+        return grupos
+    }
+}
+
+/** Uma linha deixada na conta geral por um evento fechado: "evento: devedor deve centavos a credor". */
+data class LinhaEvento(val eventoId: Long, val devedor: Long, val credor: Long, val centavos: Long)
+
+data class EventoInfo(val id: Long, val nome: String, val data: Long, val fechado: Boolean)
+
+object Contas {
+    /**
+     * Movimentos da conta geral: lançamentos avulsos e as linhas dos eventos fechados.
+     * Lançamentos de evento (aberto ou fechado) não entram: o evento aberto fica só nele, e o fechado já virou linha.
+     */
+    fun geral(lancamentos: List<Lancamento>, linhas: List<LinhaEvento>, eventos: Map<Long, EventoInfo>, ordem: Ordem): List<Movimento> {
+        val avulsos = lancamentos.filter { it.eventoId == null }.flatMap { Divisao.movimentos(it, ordem) }
+        val deEventos = linhas.filter { eventos[it.eventoId]?.fechado == true }.map {
+            val e = eventos.getValue(it.eventoId)
+            Movimento(it.devedor, it.credor, it.centavos, Origem.DeEvento(e.id, e.nome, e.data))
+        }
+        return avulsos + deEventos
+    }
+
+    /** Movimentos de dentro de um evento. */
+    fun doEvento(lancamentos: List<Lancamento>, eventoId: Long, ordem: Ordem): List<Movimento> =
+        lancamentos.filter { it.eventoId == eventoId }.flatMap { Divisao.movimentos(it, ordem) }
+
+    /** Gastos do evento ainda não pagos ou com a divisão em aberto: precisam ser resolvidos antes de fechar. */
+    fun pendentesDoEvento(lancamentos: List<Lancamento>, eventoId: Long): List<Lancamento> =
+        lancamentos.filter { it.eventoId == eventoId && it.pendente }
+
+    /**
+     * Fechar evento: o saldo que sobrou vira o menor conjunto de linhas que zera o evento (modo Otimizado).
+     * Se todo mundo acertou dentro do evento, não sobra nenhuma linha. Gera erro se houver gasto pendente.
+     */
+    fun fecharEvento(lancamentos: List<Lancamento>, eventoId: Long, ordem: Ordem): List<LinhaEvento> {
+        require(pendentesDoEvento(lancamentos, eventoId).isEmpty()) { "Há gastos ainda não pagos no evento" }
+        val liquidos = Saldos.liquidos(doEvento(lancamentos, eventoId, ordem))
+        return Acerto.otimizado(liquidos, ordem).map { LinhaEvento(eventoId, it.de, it.para, it.centavos) }
+    }
+}
