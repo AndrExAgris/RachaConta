@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -85,9 +86,14 @@ fun TelaEvento(d: Dados, nav: Nav, id: Long) {
                     }
                     Spacer(Modifier.height(12.dp))
                     // Ações do evento no próprio cartão: adicionar lançamento e participantes.
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (aberto) OdBotao("Adicionar", { menu = true }, Modifier.weight(1f), tipo = OdTipoBotao.Primario, icone = OdIcones.Somar)
+                    // Participantes à esquerda; à direita, o mesmo botão + quadrado da tela inicial, no topo.
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         CaixaParticipantes(parts.size, Modifier.weight(1f)) { dialogo = "participantes" }
+                        if (aberto) FloatingActionButton(
+                            onClick = { menu = true },
+                            containerColor = OdTema.cores.primaria.cor, contentColor = OdTema.cores.primaria.sobre,
+                            elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
+                        ) { Icon(OdIcones.Somar, "Novo lançamento no evento") }
                     }
                     if (parts.isEmpty() && aberto) Nota("Adicione quem estava no rolê em Participantes.")
                 }
@@ -97,7 +103,7 @@ fun TelaEvento(d: Dados, nav: Nav, id: Long) {
                 )
                 OdSegmentado(listOf("lancamentos" to "Lançamentos", "acerto" to "Acerto"), aba, { aba = it })
                 if (aba == "lancamentos") {
-                    if (lancs.isEmpty()) OdVazio(OdIcones.Copiar, "Nenhum lançamento", "Toque em Adicionar para lançar o primeiro gasto do evento.")
+                    if (lancs.isEmpty()) OdVazio(OdIcones.Copiar, "Nenhum lançamento", "Toque em + para lançar o primeiro gasto do evento.")
                     else OdPainel {
                         for (l in lancs) LinhaValor(l.titulo, d.resumo(l), reais(l.total), icone = iconeTipo(l.tipo), etiqueta = etiquetaPendente(l)) { nav.editar(d, l.id) }
                     }
@@ -170,7 +176,7 @@ private fun CaixaParticipantes(n: Int, modifier: Modifier, aoTocar: () -> Unit) 
     val c = OdTema.cores
     val forma = RoundedCornerShape(OdRaios.controle)
     Row(
-        modifier.heightIn(min = 48.dp).clip(forma).background(c.superficieAlta, forma).border(1.dp, c.borda, forma)
+        modifier.height(56.dp).clip(forma).background(c.superficieAlta, forma).border(1.dp, c.borda, forma)
             .odClicavel(aoTocar, rotulo = "Ver participantes").padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
