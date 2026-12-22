@@ -116,6 +116,10 @@ fun TelaPessoa(d: Dados, nav: Nav, id: Long) {
                 OdTituloSecao(if (pe.eu) "Devem a você" else "Devem a ${pe.nome}")
                 for (s in devem) PainelPar(d, s, d.nome(s.devedor), corReceber(), nav)
             }
+            if (pe.eu) {
+                OdTituloSecao("Cobranças")
+                LinhaValor("Minha chave Pix", pe.pix ?: "Não cadastrada · opcional", null, icone = OdIcones.Notificacoes) { nav.abrir(Tela.ChavePix()) }
+            }
             if (!pe.eu) {
                 OdTituloSecao("Pessoa")
                 if (pe.telefone != null) LinhaValor("Cobrar por", nomeCanal(pe.canal) ?: "Perguntar a cada vez", null, icone = OdIcones.Notificacoes) { dialogo = "canal" }
@@ -288,6 +292,30 @@ fun FormPessoa(d: Dados, nav: Nav, id: Long?) {
             CampoTexto(telefone, { telefone = it }, "Telefone (opcional)", dica = "(48) 99999-9999", teclado = KeyboardType.Phone)
             Nota("Com telefone, o botão Cobrar abre o WhatsApp, o Telegram ou o SMS com um resumo pronto.")
             OdBotao("Salvar", { salvar() }, Modifier.fillMaxWidth(), tipo = OdTipoBotao.Primario, habilitado = nome.isNotBlank() && !repetido)
+        }
+    }
+}
+
+/**
+ * "Minha chave Pix": só guarda o texto da chave para pôr no fim das mensagens de cobrança. Sem integração com Pix ou
+ * bancos. Vazio apaga.
+ */
+@Composable
+fun TelaChavePix(d: Dados, nav: Nav, voltarCobrando: Long?) {
+    val eu = d.eu ?: run { nav.voltar(); return }
+    var chave by remember { mutableStateOf(eu.pix ?: "") }
+    fun salvar() {
+        val nova = chave.trim().ifEmpty { null }
+        nav.vm.salvarPessoa(eu.copy(pix = nova))
+        nav.toasts.mostrar(if (nova == null) "Chave Pix apagada." else "Chave Pix salva.")
+        if (voltarCobrando != null) nav.reabrirCobrar = voltarCobrando
+        nav.voltar()
+    }
+    OdTelaApp("Minha chave Pix", aoVoltar = { nav.voltar() }, toasts = nav.toasts) { p ->
+        OdColuna(p) {
+            CampoTexto(chave, { chave = it }, "Chave Pix (opcional)", dica = "CPF, celular, e-mail ou chave aleatória", focar = true, aoEnter = { salvar() })
+            Nota("Fica só neste celular (e no backup). O app não se conecta ao Pix nem a bancos: a chave só vai no fim das mensagens de cobrança, se você escolher.")
+            OdBotao("Salvar", { salvar() }, Modifier.fillMaxWidth(), tipo = OdTipoBotao.Primario)
         }
     }
 }

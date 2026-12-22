@@ -19,6 +19,7 @@ import io.github.andrexagris.opendesign.OdPreferencias
 import io.github.andrexagris.opendesign.OdTelaConfiguracoes
 import io.github.andrexagris.opendesign.OdTema
 import io.github.andrexagris.opendesign.OdTipoToast
+import io.github.andrexagris.rachaconta.dados.Dados
 import io.github.andrexagris.rachaconta.BuildConfig
 import io.github.andrexagris.rachaconta.dados.Backup
 import kotlinx.coroutines.Dispatchers
@@ -30,7 +31,7 @@ import java.util.Locale
 
 /** Mais: Aparência (do Open Design), Backup e Sobre. */
 @Composable
-fun TelaMais(prefs: OdPreferencias, aoMudarPrefs: (OdPreferencias) -> Unit, nav: Nav, barra: @Composable () -> Unit) {
+fun TelaMais(d: Dados, prefs: OdPreferencias, aoMudarPrefs: (OdPreferencias) -> Unit, nav: Nav, barra: @Composable () -> Unit) {
     val contexto = LocalContext.current
     val escopo = rememberCoroutineScope()
     var paraImportar by remember { mutableStateOf<Backup?>(null) }
@@ -62,6 +63,9 @@ fun TelaMais(prefs: OdPreferencias, aoMudarPrefs: (OdPreferencias) -> Unit, nav:
     }
 
     OdTelaConfiguracoes(prefs, aoMudarPrefs, toasts = nav.toasts, barraInferior = barra) {
+        OdGrupoConfig("Cobranças") {
+            OdLinhaAcao("Minha chave Pix", { nav.abrir(Tela.ChavePix()) }, descricao = d.eu?.pix ?: "Não cadastrada. Vai no fim das mensagens de cobrança.")
+        }
         OdGrupoConfig("Backup") {
             OdLinhaAcao("Exportar dados", {
                 exportar.launch("racha-conta-" + SimpleDateFormat("dd-MM-yyyy", Locale.forLanguageTag("pt-BR")).format(Date()) + ".json")

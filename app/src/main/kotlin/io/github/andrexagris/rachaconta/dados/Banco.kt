@@ -10,6 +10,8 @@ import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import androidx.room.Upsert
@@ -28,6 +30,8 @@ data class PessoaEnt(
     val arquivada: Boolean = false,
     /** App salvo para cobrar esta pessoa: whatsapp, telegram, sms ou outro. Null pergunta a cada vez. */
     val canal: String? = null,
+    /** Só na pessoa "Eu": a chave Pix, guardada como texto para ir nas mensagens de cobrança. */
+    val pix: String? = null,
 )
 
 @Serializable
@@ -178,9 +182,14 @@ interface Dao_ {
     }
 }
 
+/** Versão 2: chave Pix na pessoa (usada só no "Eu"). */
+val MIGRACAO_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) { db.execSQL("ALTER TABLE pessoa ADD COLUMN pix TEXT") }
+}
+
 @Database(
     entities = [PessoaEnt::class, EventoEnt::class, ParticipanteEventoEnt::class, LancamentoEnt::class, PagadorEnt::class, ParticipacaoEnt::class, LinhaEventoEnt::class],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 abstract class Banco : RoomDatabase() {
@@ -189,7 +198,7 @@ abstract class Banco : RoomDatabase() {
     companion object {
         @Volatile private var instancia: Banco? = null
         fun de(contexto: Context): Banco = instancia ?: synchronized(this) {
-            instancia ?: Room.databaseBuilder(contexto.applicationContext, Banco::class.java, "rachaconta.db").build().also { instancia = it }
+            instancia ?: Room.databaseBuilder(contexto.applicationContext, Banco::class.java, "rachaconta.db").addMigrations(MIGRACAO_1_2).build().also { instancia = it }
         }
     }
 }

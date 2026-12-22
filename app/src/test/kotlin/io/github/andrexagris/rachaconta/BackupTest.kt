@@ -15,7 +15,7 @@ import org.junit.Test
 class BackupTest {
     @Test fun idaEVoltaSemPerderNada() {
         val b = Backup(
-            pessoas = listOf(PessoaEnt(1, "Eu", eu = true), PessoaEnt(2, "Ana", "Aninha", "+55 48 99999-0000", canal = "whatsapp"), PessoaEnt(3, "João", arquivada = true)),
+            pessoas = listOf(PessoaEnt(1, "Eu", eu = true, pix = "eu@exemplo.com"), PessoaEnt(2, "Ana", "Aninha", "+55 48 99999-0000", canal = "whatsapp"), PessoaEnt(3, "João", arquivada = true)),
             eventos = listOf(EventoEnt(1, "Rolê do shopping", 1_700_000_000_000, fechado = true)),
             participantesEvento = listOf(ParticipanteEventoEnt(1, 1), ParticipanteEventoEnt(1, 2)),
             lancamentos = listOf(
@@ -30,5 +30,13 @@ class BackupTest {
         val texto = json.encodeToString(Backup.serializer(), b)
         val lido = Json { ignoreUnknownKeys = true }.decodeFromString(Backup.serializer(), texto)
         assertEquals(b, lido)
+        assertEquals("eu@exemplo.com", lido.pessoas.first { it.eu }.pix)
+    }
+
+    @Test fun backupAntigoSemChavePixAindaAbre() {
+        val antigo = """{"app":"RachaConta","versao":1,"pessoas":[{"id":1,"nome":"Eu","eu":true}],"eventos":[],"participantesEvento":[],
+            "lancamentos":[],"pagadores":[],"participacoes":[],"linhasEvento":[]}"""
+        val lido = Json { ignoreUnknownKeys = true }.decodeFromString(Backup.serializer(), antigo)
+        assertEquals(null, lido.pessoas.single().pix)
     }
 }

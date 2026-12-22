@@ -40,6 +40,8 @@ sealed interface Tela {
     data class Evento(val id: Long) : Tela
     data object AcertoGeral : Tela
     data object Historico : Tela
+    /** Campo "Minha chave Pix". [voltarCobrando]: ao salvar, reabre o Cobrar desta pessoa. */
+    data class ChavePix(val voltarCobrando: Long? = null) : Tela
 }
 
 /** O que as telas precisam para navegar e avisar. */
@@ -48,6 +50,8 @@ class Nav(val pilha: MutableList<Tela>, val toasts: OdToasts, val vm: EstadoApp)
     fun voltar() { if (pilha.isNotEmpty()) pilha.removeAt(pilha.lastIndex) }
     /** Troca a tela atual por outra (ex.: criar evento e já abrir o evento). */
     fun trocar(t: Tela) { voltar(); abrir(t) }
+    /** Pessoa cuja folha de Cobrar deve reabrir ao voltar (depois de cadastrar a chave Pix). */
+    var reabrirCobrar: Long? = null
 }
 
 @Composable
@@ -91,12 +95,13 @@ private fun Conteudo(
     }
     when (val t = pilha.lastOrNull()) {
         null -> when (aba) {
-            "mais" -> TelaMais(prefs, aoMudarPrefs, nav, barra)
+            "mais" -> TelaMais(d, prefs, aoMudarPrefs, nav, barra)
             "pessoas" -> TelaPessoas(d, nav, barra)
             else -> TelaInicio(d, nav, barra)
         }
         is Tela.Pessoa -> TelaPessoa(d, nav, t.id)
         is Tela.FormPessoa -> FormPessoa(d, nav, t.id)
+        is Tela.ChavePix -> TelaChavePix(d, nav, t.voltarCobrando)
         is Tela.FormGasto -> FormGasto(d, nav, t.id, t.eventoId)
         is Tela.FormPagamento -> FormPagamentoOuDivida(d, nav, t.id, t.eventoId, divida = false)
         is Tela.FormDivida -> FormPagamentoOuDivida(d, nav, t.id, t.eventoId, divida = true)
