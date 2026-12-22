@@ -30,6 +30,7 @@ import io.github.andrexagris.rachaconta.dados.LancamentoCompleto
 import io.github.andrexagris.rachaconta.dados.LancamentoEnt
 import io.github.andrexagris.rachaconta.dados.PagadorEnt
 import io.github.andrexagris.rachaconta.dados.ParticipacaoEnt
+import io.github.andrexagris.rachaconta.logica.Candidatos
 import io.github.andrexagris.rachaconta.logica.Tipo
 
 /**
@@ -58,13 +59,12 @@ fun FormPagamentoOuDivida(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?,
     val evento = eventoId?.let { d.eventoPorId[it] }
     val editavel = evento?.fechado != true
     val noEvento = evento?.let { d.participantes[it.id].orEmpty() }
-    // No evento, os participantes vêm primeiro; quem for escolhido de fora entra no evento ao salvar.
-    val candidatos = (d.ativas.map { it.id }.sortedBy { if (noEvento == null || it in noEvento) 0 else 1 } + listOfNotNull(primeira, segunda)).distinct()
+    // Chips: fora de evento, as pessoas ativas; dentro de um evento, só os participantes dele.
+    val candidatos = Candidatos.paraLancamento(d.ativas.map { it.id }, noEvento, listOfNotNull(primeira, segunda).toSet(), d.euId, d.ordem)
     val nomeTipo = if (divida) "dívida" else "pagamento"
 
     fun salvar() {
         val total = digitosParaCentavos(digitos)
-        val noEvento = eventoId?.let { ev -> (nav.vm.dados.value ?: d).participantes[ev].orEmpty() }
         val erro = when {
             total <= 0 -> "Digite o valor."
             primeira == null -> if (divida) "Escolha quem deve." else "Escolha quem pagou."
@@ -75,7 +75,6 @@ fun FormPagamentoOuDivida(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?,
         if (erro != null) { nav.toasts.mostrar(erro, OdTipoToast.Erro); return }
         val a = primeira!!; val b = segunda!!
         val (pag, part) = if (divida) b to a else a to b
-        eventoId?.let { ev -> listOf(a, b).filter { it !in noEvento.orEmpty() }.forEach { nav.vm.adicionarParticipante(ev, it) } }
         nav.vm.salvarLancamento(
             LancamentoCompleto(
                 LancamentoEnt(
@@ -126,6 +125,9 @@ fun FormPagamentoOuDivida(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?,
         OdLinhaOpcao("Nenhum (conta geral)", eventoId == null, { eventoId = null; escolherEvento = false })
         for (e in d.eventosAbertos) OdLinhaOpcao(e.nome, eventoId == e.id, {
             eventoId = e.id
+            val parts = d.participantes[e.id].orEmpty()
+            if (primeira !in parts) primeira = null
+            if (segunda !in parts) segunda = null
             escolherEvento = false
         })
     }

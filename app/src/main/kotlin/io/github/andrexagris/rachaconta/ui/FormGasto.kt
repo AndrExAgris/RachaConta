@@ -42,6 +42,7 @@ import io.github.andrexagris.rachaconta.dados.LancamentoCompleto
 import io.github.andrexagris.rachaconta.dados.LancamentoEnt
 import io.github.andrexagris.rachaconta.dados.PagadorEnt
 import io.github.andrexagris.rachaconta.dados.ParticipacaoEnt
+import io.github.andrexagris.rachaconta.logica.Candidatos
 import io.github.andrexagris.rachaconta.logica.Divisao
 import io.github.andrexagris.rachaconta.logica.ModoDivisao
 import io.github.andrexagris.rachaconta.logica.Tipo
@@ -76,10 +77,8 @@ fun FormGasto(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?) {
     val evento = eventoId?.let { d.eventoPorId[it] }
     val editavel = evento?.fechado != true
     val participantesEvento = evento?.let { d.participantes[it.id].orEmpty() }
-    // Quem aparece nos chips: todas as pessoas ativas (no evento, os participantes primeiro) e quem já está marcado.
-    // Quem for marcado sem ser do evento entra no evento ao salvar.
-    val candidatos = (d.ativas.map { it.id } + pagadores.keys + entre.keys).distinct()
-        .sortedWith(compareBy<Long> { if (participantesEvento == null || it in participantesEvento) 0 else 1 }.thenComparator { a, b -> if ((a == d.euId) != (b == d.euId)) (if (a == d.euId) -1 else 1) else d.ordem.compare(a, b) })
+    // Chips: fora de evento, as pessoas ativas; dentro de um evento, só os participantes dele.
+    val candidatos = Candidatos.paraLancamento(d.ativas.map { it.id }, participantesEvento, pagadores.keys + entre.keys, d.euId, d.ordem)
 
     fun valoresEntre(): Map<Long, Long> = entre.mapValues { (_, v) ->
         when (modo) { ModoDivisao.IGUAL -> 1L; ModoDivisao.VALORES -> digitosParaCentavos(v); ModoDivisao.PARTES -> v.toLongOrNull() ?: 0L }
@@ -88,7 +87,6 @@ fun FormGasto(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?) {
     fun salvar() {
         // Lê tudo do estado atual (não de valores calculados numa composição anterior).
         val total = digitosParaCentavos(digitos)
-        val participantesEvento = eventoId?.let { ev -> (nav.vm.dados.value ?: d).participantes[ev].orEmpty() }
         val erro = when {
             total <= 0 -> "Digite o valor do gasto."
             titulo.isBlank() -> "Dê um título ao gasto (ex.: Uber, açaí)."
@@ -104,7 +102,6 @@ fun FormGasto(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?) {
         val pags = if (variosPagadores) pagadores.map { (p, v) -> PagadorEnt(0, p, digitosParaCentavos(v)) }
         else pagadores.keys.map { PagadorEnt(0, it, total) }
         val parts = valoresEntre().map { (p, v) -> ParticipacaoEnt(0, p, v) }
-        eventoId?.let { ev -> (pagadores.keys + entre.keys).filter { it !in participantesEvento.orEmpty() }.forEach { nav.vm.adicionarParticipante(ev, it) } }
         nav.vm.salvarLancamento(
             LancamentoCompleto(
                 LancamentoEnt(
@@ -137,6 +134,7 @@ fun FormGasto(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?) {
 
             AnimatedVisibility(total > 0) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (evento != null && candidatos.isEmpty()) Nota("Este evento ainda não tem participantes. Adicione em Participantes, na tela do evento.", OdTema.cores.aviso.texto)
                     // 3. Quem pagou? Começa sem ninguém: em aberto = ainda não pago.
                     RotuloCampo(
                         "Quem pagou?",
@@ -166,7 +164,7 @@ fun FormGasto(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?) {
                     // 4. Dividir entre: começa sem ninguém; "Todos" marca todos de uma vez.
                     RotuloCampo("Dividir entre", if (entre.isEmpty()) "Divisão em aberto" else "${entre.size} pessoa${if (entre.size > 1) "s" else ""}", if (entre.isEmpty()) OdTema.cores.aviso.texto else OdTema.cores.texto2)
                     Chips {
-                        val todos = candidatos.filter { participantesEvento == null || it in participantesEvento }.ifEmpty { if (evento != null) emptyList() else candidatos }
+                        val todos = candidatos
                         if (todos.size > 1) Chip(if (evento != null) "Todos do evento" else "Todos", todos.all { it in entre }, {
                             if (todos.all { it in entre }) entre.clear() else todos.forEach { if (it !in entre) entre[it] = valorInicial(modo) }
                         })
@@ -202,6 +200,10 @@ fun FormGasto(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?) {
         OdLinhaOpcao("Nenhum (conta geral)", eventoId == null, { eventoId = null; escolherEvento = false })
         for (e in d.eventosAbertos) OdLinhaOpcao(e.nome, eventoId == e.id, {
             eventoId = e.id
+            // Dentro do evento só valem os participantes dele.
+            val parts = d.participantes[e.id].orEmpty()
+            pagadores.keys.filter { it !in parts }.forEach { pagadores.remove(it) }
+            entre.keys.filter { it !in parts }.forEach { entre.remove(it) }
             escolherEvento = false
         })
     }

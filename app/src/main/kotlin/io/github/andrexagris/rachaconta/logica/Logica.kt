@@ -296,3 +296,17 @@ object Contas {
         return Acerto.otimizado(liquidos, ordem).map { LinhaEvento(eventoId, it.de, it.para, it.centavos) }
     }
 }
+
+object Candidatos {
+    /**
+     * Pessoas que aparecem nos chips de um lançamento ("Quem pagou?", "Dividir entre", "Para quem?").
+     * - Fora de evento: as pessoas ativas.
+     * - Dentro de evento: só os participantes do evento; outros amigos não aparecem.
+     * Em qualquer caso, quem já está marcado no lançamento continua aparecendo (para não sumir ao editar).
+     * Ordem: "Eu" primeiro, depois alfabética.
+     */
+    fun paraLancamento(ativas: List<Long>, participantesEvento: Set<Long>?, marcados: Set<Long>, eu: Long, ordem: Ordem): List<Long> {
+        val base = participantesEvento ?: ativas.toSet()
+        return (base + marcados).sortedWith { a, b -> if ((a == eu) != (b == eu)) (if (a == eu) -1 else 1) else ordem.compare(a, b) }
+    }
+}
