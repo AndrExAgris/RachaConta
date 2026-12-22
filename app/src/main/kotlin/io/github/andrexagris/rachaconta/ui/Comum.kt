@@ -40,6 +40,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -117,7 +124,7 @@ fun CampoCentavos(
             campo = TextFieldValue(texto, TextRange(cursor))
             if (texto != digitos) aoMudar(texto)
         },
-        modifier = modifier.focusRequester(foco),
+        modifier = modifier.focusRequester(foco).areaDeCampo(),
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
         textStyle = estilo.copy(color = c.texto),
@@ -167,7 +174,7 @@ fun CampoTexto(
 ) {
     if (focar) LaunchedEffect(Unit) { foco.requestFocus() }
     OutlinedTextField(
-        value = valor, onValueChange = aoMudar, modifier = modifier.fillMaxWidth().focusRequester(foco), singleLine = true,
+        value = valor, onValueChange = aoMudar, modifier = modifier.fillMaxWidth().focusRequester(foco).areaDeCampo(), singleLine = true,
         keyboardActions = KeyboardActions(onNext = { aoEnter?.invoke() }, onDone = { aoEnter?.invoke() }),
         label = { Text(rotulo) },
         placeholder = if (dica != null) ({ Text(dica, color = OdTema.cores.texto3) }) else null,
@@ -367,3 +374,30 @@ fun Dados.quem(id: Long, inicio: Boolean = false): String =
 
 /** "1 pessoa", "3 pessoas". */
 fun plural(n: Int, um: String, varios: String) = "$n ${if (n == 1) um else varios}"
+
+/** Áreas (na janela) dos campos de texto visíveis, para saber se um toque caiu fora de todos eles. */
+class AreasDeCampo { val areas = mutableMapOf<Any, androidx.compose.ui.geometry.Rect>() }
+
+val LocalAreasDeCampo = androidx.compose.runtime.staticCompositionLocalOf<AreasDeCampo?> { null }
+
+/** Registra a área deste campo: tocar nele não fecha o teclado. */
+@Composable
+fun Modifier.areaDeCampo(): Modifier {
+    val registro = LocalAreasDeCampo.current ?: return this
+    val chave = remember { Any() }
+    androidx.compose.runtime.DisposableEffect(chave) { onDispose { registro.areas.remove(chave) } }
+    return this.then(Modifier.onGloballyPositioned { registro.areas[chave] = it.boundsInWindow() })
+}
+
+/**
+ * Na raiz do app: um toque (sem arrastar) fora de todos os campos tira o foco e fecha o teclado, normal ou numérico.
+ * Observa o toque antes dos filhos e não o consome, então botões e chips continuam funcionando.
+ */
+fun Modifier.fecharTecladoAoTocarFora(registro: AreasDeCampo, aoFechar: () -> Unit): Modifier = pointerInput(registro) {
+    awaitEachGesture {
+        val baixo = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        val cima = waitForUpOrCancellation(pass = PointerEventPass.Initial) ?: return@awaitEachGesture
+        if ((cima.position - baixo.position).getDistance() > viewConfiguration.touchSlop) return@awaitEachGesture
+        if (registro.areas.values.none { it.contains(baixo.position) }) aoFechar()
+    }
+}

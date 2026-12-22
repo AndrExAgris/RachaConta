@@ -13,6 +13,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.andrexagris.opendesign.OdBarraInferior
@@ -56,6 +59,19 @@ fun App(prefs: OdPreferencias, aoMudarPrefs: (OdPreferencias) -> Unit) {
     val nav = remember { Nav(pilha, toasts, vm) }
     BackHandler(enabled = pilha.isNotEmpty()) { nav.voltar() }
     BackHandler(enabled = pilha.isEmpty() && aba != "inicio") { aba = "inicio" }
+    val areasDeCampo = remember { AreasDeCampo() }
+    val foco = LocalFocusManager.current
+    val teclado = LocalSoftwareKeyboardController.current
+    Box(Modifier.fillMaxSize().fecharTecladoAoTocarFora(areasDeCampo) { foco.clearFocus(); teclado?.hide() }) {
+        CompositionLocalProvider(LocalAreasDeCampo provides areasDeCampo) { Conteudo(prefs, aoMudarPrefs, vm, dados, aba, { aba = it }, pilha, nav) }
+    }
+}
+
+@Composable
+private fun Conteudo(
+    prefs: OdPreferencias, aoMudarPrefs: (OdPreferencias) -> Unit, vm: EstadoApp, dados: Dados?,
+    aba: String, mudarAba: (String) -> Unit, pilha: List<Tela>, nav: Nav,
+) {
 
     val d = dados
     if (d == null || d.eu == null) {
@@ -69,7 +85,7 @@ fun App(prefs: OdPreferencias, aoMudarPrefs: (OdPreferencias) -> Unit) {
                 OdDestino("inicio", "Início", OdIcones.Inicio, OdIcones.InicioCheio),
                 OdDestino("mais", "Mais", OdIcones.Mais, OdIcones.MaisCheio),
             ),
-            aba, { aba = it },
+            aba, mudarAba,
         )
     }
     when (val t = pilha.lastOrNull()) {
