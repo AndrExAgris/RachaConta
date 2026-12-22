@@ -1,0 +1,8 @@
+<resources>
+    <color name="fundo_inicial">#FF161616</color>
+    <style name="Tema.RachaConta" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/fundo_inicial</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>
