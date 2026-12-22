@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.andrexagris.opendesign.OdBotao
@@ -69,6 +70,7 @@ fun FormGasto(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?) {
     var eventoId by remember { mutableStateOf(ol?.eventoId ?: eventoIdInicial) }
     var escolherEvento by remember { mutableStateOf(false) }
     var confirmarApagar by remember { mutableStateOf(false) }
+    val focoValor = remember { FocusRequester() }
 
     val total = digitosParaCentavos(digitos)
     val evento = eventoId?.let { d.eventoPorId[it] }
@@ -128,10 +130,10 @@ fun FormGasto(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?) {
     ) { p ->
         OdColuna(p) {
             if (!editavel) Nota("Este gasto é de um evento fechado. Reabra o evento para editar.", OdTema.cores.aviso.texto)
-            // 1. Valor grande, teclado já aberto num gasto novo.
-            CampoCentavos(digitos, { digitos = it }, Modifier.fillMaxWidth(), grande = true, focar = ol == null)
-            // 2. Título.
-            CampoTexto(titulo, { titulo = it }, "Título", dica = "Ex.: Uber, açaí, mercado")
+            // 1. Título no topo, com o teclado normal já aberto num gasto novo; Enter passa para o valor.
+            CampoTexto(titulo, { titulo = it }, "Título", dica = "Ex.: Uber, açaí, mercado", focar = ol == null, aoEnter = { focoValor.requestFocus() })
+            // 2. Valor grande, com o teclado numérico.
+            CampoCentavos(digitos, { digitos = it }, Modifier.fillMaxWidth(), grande = true, foco = focoValor)
 
             AnimatedVisibility(total > 0) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

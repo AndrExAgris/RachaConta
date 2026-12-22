@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
@@ -99,9 +100,9 @@ fun CampoCentavos(
     grande: Boolean = false,
     focar: Boolean = false,
     rotulo: String? = null,
+    foco: FocusRequester = remember { FocusRequester() },
 ) {
     val c = OdTema.cores
-    val foco = remember { FocusRequester() }
     if (focar) LaunchedEffect(Unit) { foco.requestFocus() }
     var campo by remember { mutableStateOf(TextFieldValue(digitos, TextRange(digitos.length))) }
     // Mudança vinda de fora (ex.: trocar o modo da divisão limpa o valor): leva o cursor para o fim.
@@ -159,9 +160,15 @@ fun CampoTexto(
     dica: String? = null,
     teclado: KeyboardType = KeyboardType.Text,
     erro: String? = null,
+    foco: FocusRequester = remember { FocusRequester() },
+    focar: Boolean = false,
+    /** Enter no teclado: em geral, passa o foco para o próximo campo. */
+    aoEnter: (() -> Unit)? = null,
 ) {
+    if (focar) LaunchedEffect(Unit) { foco.requestFocus() }
     OutlinedTextField(
-        value = valor, onValueChange = aoMudar, modifier = modifier.fillMaxWidth(), singleLine = true,
+        value = valor, onValueChange = aoMudar, modifier = modifier.fillMaxWidth().focusRequester(foco), singleLine = true,
+        keyboardActions = KeyboardActions(onNext = { aoEnter?.invoke() }, onDone = { aoEnter?.invoke() }),
         label = { Text(rotulo) },
         placeholder = if (dica != null) ({ Text(dica, color = OdTema.cores.texto3) }) else null,
         isError = erro != null,

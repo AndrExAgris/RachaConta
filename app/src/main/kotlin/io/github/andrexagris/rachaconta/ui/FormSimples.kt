@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.dp
 import io.github.andrexagris.opendesign.OdBotao
 import io.github.andrexagris.opendesign.OdBotaoIcone
@@ -51,6 +52,7 @@ fun FormPagamentoOuDivida(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?,
     var eventoId by remember { mutableStateOf(ol?.eventoId ?: eventoIdInicial) }
     var escolherEvento by remember { mutableStateOf(false) }
     var confirmarApagar by remember { mutableStateOf(false) }
+    val focoValor = remember { FocusRequester() }
 
     val total = digitosParaCentavos(digitos)
     val evento = eventoId?.let { d.eventoPorId[it] }
@@ -96,7 +98,9 @@ fun FormPagamentoOuDivida(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?,
     ) { p ->
         OdColuna(p) {
             if (!editavel) Nota("Este lançamento é de um evento fechado. Reabra o evento para editar.", OdTema.cores.aviso.texto)
-            CampoCentavos(digitos, { digitos = it }, Modifier.fillMaxWidth(), grande = true, focar = ol == null)
+            // Dívida: descrição no topo (teclado normal), Enter passa para o valor. Pagamento: só o valor, já com o teclado numérico.
+            if (divida) CampoTexto(descricao, { descricao = it }, "Descrição (opcional)", dica = "Ex.: ingresso do show", focar = ol == null, aoEnter = { focoValor.requestFocus() })
+            CampoCentavos(digitos, { digitos = it }, Modifier.fillMaxWidth(), grande = true, focar = ol == null && !divida, foco = focoValor)
             AnimatedVisibility(total > 0) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     RotuloCampo(if (divida) "Quem deve?" else "Quem pagou?")
@@ -109,7 +113,6 @@ fun FormPagamentoOuDivida(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?,
                         if (divida) "${d.quem(primeira!!, true)} deve ${reais(total)} a ${d.quem(segunda!!)}."
                         else "${d.quem(primeira!!, true)} pagou ${reais(total)} para ${d.quem(segunda!!)}. Isso abate o que ${d.quem(primeira!!)} deve a ${d.quem(segunda!!)}.",
                     )
-                    if (divida) CampoTexto(descricao, { descricao = it }, "Descrição (opcional)", dica = "Ex.: ingresso do show")
                     CampoDataHora(dataHora, { dataHora = it })
                     if (evento != null) LinhaValor("Evento", evento.nome, null, icone = OdIcones.Estrela)
                     else if (d.eventosAbertos.isNotEmpty()) LinhaValor("Evento", "Nenhum: vai direto para a conta geral", null, icone = OdIcones.Estrela) { escolherEvento = true }
