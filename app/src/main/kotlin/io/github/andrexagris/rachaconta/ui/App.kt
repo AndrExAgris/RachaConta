@@ -3,6 +3,7 @@ package io.github.andrexagris.rachaconta.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -62,7 +63,7 @@ fun App(prefs: OdPreferencias, aoMudarPrefs: (OdPreferencias) -> Unit) {
     val areasDeCampo = remember { AreasDeCampo() }
     val foco = LocalFocusManager.current
     val teclado = LocalSoftwareKeyboardController.current
-    Box(Modifier.fillMaxSize().fecharTecladoAoTocarFora(areasDeCampo) { foco.clearFocus(); teclado?.hide() }) {
+    Box(Modifier.fillMaxSize().imePadding().fecharTecladoAoTocarFora(areasDeCampo) { foco.clearFocus(); teclado?.hide() }) {
         CompositionLocalProvider(LocalAreasDeCampo provides areasDeCampo) { Conteudo(prefs, aoMudarPrefs, vm, dados, aba, { aba = it }, pilha, nav) }
     }
 }

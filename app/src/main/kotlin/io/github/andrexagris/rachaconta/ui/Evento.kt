@@ -226,7 +226,7 @@ private fun MenuParticipantes(d: Dados, nav: Nav, e: EventoEnt, aoTirar: (Long) 
                     val nome = nova.trim()
                     nav.vm.salvarPessoa(PessoaEnt(nome = nome)) { novoId -> nav.vm.adicionarParticipante(e.id, novoId) }
                     nova = ""; adicionando = false
-                    nav.toasts.mostrar("$nome adicionada ao evento.")
+                    nav.toasts.mostrar("$nome entrou no evento.")
                 }, habilitado = nova.isNotBlank() && !repetido, tipo = OdTipoBotao.Primario)
             }
         }

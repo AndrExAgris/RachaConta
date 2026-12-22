@@ -102,10 +102,15 @@ fun FormPagamentoOuDivida(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?,
             AnimatedVisibility(total > 0) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     RotuloCampo(if (divida) "Quem deve?" else "Quem pagou?")
-                    EscolhaPessoa(d, candidatos, primeira) { primeira = it; if (it == segunda) segunda = null }
+                    SeletorPessoas(d, nav, candidatos.toSet(), setOfNotNull(primeira), evento?.id, aoTocar = { pid ->
+                        primeira = if (pid == primeira) null else pid
+                        if (primeira == segunda) segunda = null
+                    })
                     if (primeira != null) {
                         RotuloCampo(if (divida) "A quem?" else "Para quem?")
-                        EscolhaPessoa(d, candidatos.filter { it != primeira }, segunda) { segunda = it }
+                        SeletorPessoas(d, nav, candidatos.toSet() - setOfNotNull(primeira), setOfNotNull(segunda), evento?.id, aoTocar = { pid ->
+                            segunda = if (pid == segunda) null else pid
+                        })
                     }
                     if (primeira != null && segunda != null) Nota(
                         if (divida) "${d.quem(primeira!!, true)} deve ${reais(total)} a ${d.quem(segunda!!)}."

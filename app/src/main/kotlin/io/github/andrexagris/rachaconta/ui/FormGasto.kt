@@ -44,6 +44,7 @@ import io.github.andrexagris.rachaconta.dados.ParticipacaoEnt
 import io.github.andrexagris.rachaconta.logica.Candidatos
 import io.github.andrexagris.rachaconta.logica.Divisao
 import io.github.andrexagris.rachaconta.logica.ModoDivisao
+import io.github.andrexagris.rachaconta.logica.Selecao
 import io.github.andrexagris.rachaconta.logica.Tipo
 
 /**
@@ -139,17 +140,20 @@ fun FormGasto(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?) {
                         "Quem pagou?",
                         if (pagadores.isEmpty()) "Ainda não pago" else null, OdTema.cores.aviso.texto,
                     )
-                    Chips {
-                        for (pid in candidatos) Chip(d.nome(pid), pid in pagadores, {
+                    SeletorPessoas(
+                        d, nav, candidatos.toSet(), pagadores.keys.toSet(), evento?.id,
+                        aoTocar = { pid ->
                             if (pid in pagadores) pagadores.remove(pid)
                             else { if (!variosPagadores) pagadores.clear(); pagadores[pid] = "" }
-                        })
-                        if (!variosPagadores) Chip("+ outro pagador", false, { variosPagadores = true })
-                        else Chip("Um só pagador", false, {
-                            variosPagadores = false
-                            val primeiro = pagadores.keys.firstOrNull(); pagadores.clear(); if (primeiro != null) pagadores[primeiro] = ""
-                        })
-                    }
+                        },
+                        depois = {
+                            if (!variosPagadores) Chip("+ outro pagador", false, { variosPagadores = true })
+                            else Chip("Um só pagador", false, {
+                                variosPagadores = false
+                                val primeiro = pagadores.keys.firstOrNull(); pagadores.clear(); if (primeiro != null) pagadores[primeiro] = ""
+                            })
+                        },
+                    )
                     if (pagadores.isEmpty()) Nota("Sem ninguém marcado, o gasto fica como ainda não pago e não gera dívida. Dá para marcar quem pagou depois.")
                     if (variosPagadores && pagadores.isNotEmpty()) {
                         val soma = pagadores.values.sumOf { digitosParaCentavos(it) }
@@ -162,15 +166,18 @@ fun FormGasto(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?) {
 
                     // 4. Dividir entre: começa sem ninguém; "Todos" marca todos de uma vez.
                     RotuloCampo("Dividir entre", if (entre.isEmpty()) "Divisão em aberto" else "${entre.size} pessoa${if (entre.size > 1) "s" else ""}", if (entre.isEmpty()) OdTema.cores.aviso.texto else OdTema.cores.texto2)
-                    Chips {
-                        val todos = candidatos
-                        if (todos.size > 1) Chip(if (evento != null) "Todos do evento" else "Todos", todos.all { it in entre }, {
-                            if (todos.all { it in entre }) entre.clear() else todos.forEach { if (it !in entre) entre[it] = valorInicial(modo) }
-                        })
-                        for (pid in candidatos) Chip(d.nome(pid), pid in entre, {
-                            if (pid in entre) entre.remove(pid) else entre[pid] = valorInicial(modo)
-                        })
-                    }
+                    SeletorPessoas(
+                        d, nav, candidatos.toSet(), entre.keys.toSet(), evento?.id,
+                        aoTocar = { pid -> if (pid in entre) entre.remove(pid) else entre[pid] = valorInicial(modo) },
+                        antes = {
+                            // "Todos" só quando faz sentido marcar todo mundo: no evento, ou com poucas pessoas.
+                            val todos = candidatos
+                            if (todos.size > 1 && (evento != null || todos.size <= Selecao.TAMANHO_FAIXA))
+                                Chip(if (evento != null) "Todos do evento" else "Todos", todos.all { it in entre }, {
+                                    if (todos.all { it in entre }) entre.clear() else todos.forEach { if (it !in entre) entre[it] = valorInicial(modo) }
+                                })
+                        },
+                    )
                     if (entre.isEmpty()) Nota("Sem ninguém marcado, a divisão fica em aberto e o gasto não gera dívida até ser dividido.")
 
                     if (entre.isNotEmpty()) {
@@ -261,12 +268,6 @@ private fun Previa(d: Dados, total: Long, modo: ModoDivisao, entre: SnapshotStat
         }
         if (modo == ModoDivisao.VALORES) FaltaOuSobra(total, v.values.sum())
     }
-}
-
-/** Escolha de uma pessoa (ou nenhuma) em chips, para Pagamento e Dívida. */
-@Composable
-fun EscolhaPessoa(d: Dados, candidatos: List<Long>, escolhida: Long?, aoEscolher: (Long?) -> Unit) {
-    Chips { for (pid in candidatos) Chip(d.nome(pid), pid == escolhida, { aoEscolher(if (pid == escolhida) null else pid) }) }
 }
 
 /** Ignora toques (usado em formulários de evento fechado). */

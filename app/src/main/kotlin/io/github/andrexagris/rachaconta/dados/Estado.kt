@@ -3,6 +3,8 @@ package io.github.andrexagris.rachaconta.dados
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.andrexagris.rachaconta.logica.Selecao
+import io.github.andrexagris.rachaconta.logica.PessoaBusca
 import io.github.andrexagris.rachaconta.logica.Acerto
 import io.github.andrexagris.rachaconta.logica.Contas
 import io.github.andrexagris.rachaconta.logica.EventoInfo
@@ -54,6 +56,10 @@ class Dados(
     fun pendenteEvento(id: Long) = liqEvento(id).values.filter { it > 0 }.sum() + pendentesDoEvento(id).filter { it.semPagador }.sumOf { it.total }
 
     fun nome(id: Long): String = porId[id]?.nome ?: "?"
+
+    /** Última vez que cada pessoa apareceu num lançamento (para a faixa de chips das recentes). */
+    val recencia: Map<Long, Long> by lazy { Selecao.recencia(lancamentos) }
+    val paraBusca: List<PessoaBusca> by lazy { pessoas.map { PessoaBusca(it.id, it.nome, it.apelido, it.arquivada) } }
     val eventosAbertos: List<EventoEnt> get() = eventos.filter { !it.fechado }.sortedByDescending { it.data }
 
     /** Se a pessoa aparece em algum lançamento, evento ou linha (não dá para apagar sem mexer no histórico). */
