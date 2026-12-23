@@ -22,4 +22,4 @@ Componente que faltar no Open Design: crie no app seguindo as regras dele e anot
 
 ## Release
 
-Tag `v*` → GitHub Actions (`.github/workflows/release.yml`) gera o APK assinado e publica o Release. Suba `versionCode` e `versionName` em `app/build.gradle.kts` antes de cada tag. O keystore (temporário, fase de testes) está em `~/Documents/Backup/ChavesApps/RachaConta/`, e os secrets do repositório são `KEYSTORE_BASE64`, `KEYSTORE_SENHA`, `CHAVE_ALIAS` e `CHAVE_SENHA`.
+Tag `v*` → GitHub Actions (`.github/workflows/release.yml`) gera o APK assinado e publica o Release. Suba `versionCode` e `versionName` em `app/build.gradle.kts` antes de cada tag. O keystore (temporário, fase de testes) está em `~/ChavesApps/RachaConta/`, e os secrets do repositório são `KEYSTORE_BASE64`, `KEYSTORE_SENHA`, `CHAVE_ALIAS` e `CHAVE_SENHA`.
