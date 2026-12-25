@@ -86,7 +86,7 @@ import kotlin.math.abs
 private val BR = Locale.forLanguageTag("pt-BR")
 
 /** R$ 1.234,56 (sempre o valor absoluto; o sentido vai no texto). */
-fun reais(centavos: Long): String = Valor.formatar(centavos)
+fun reais(centavos: Long): String = Valor.formatar(centavos).replace(' ', '\u00A0') // o símbolo não se separa do número na quebra de linha
 
 fun data(ms: Long): String = SimpleDateFormat("dd/MM/yyyy", BR).format(Date(ms))
 fun dataHora(ms: Long): String = SimpleDateFormat("dd/MM/yyyy 'às' HH:mm", BR).format(Date(ms))
@@ -238,6 +238,14 @@ fun RotuloCampo(texto: String, nota: String? = null, corNota: Color = OdTema.cor
     }
 }
 
+/** Dois botões lado a lado; com a fonte grande ou a tela estreita, um embaixo do outro, para nenhum texto ser cortado. */
+@Composable
+fun DoisBotoes(primeiro: @Composable (Modifier) -> Unit, segundo: @Composable (Modifier) -> Unit) {
+    val apertado = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.1f || androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 360
+    if (apertado) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { primeiro(Modifier.fillMaxWidth()); segundo(Modifier.fillMaxWidth()) }
+    else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { primeiro(Modifier.weight(1f)); segundo(Modifier.weight(1f)) }
+}
+
 @Composable
 fun Nota(texto: String, cor: Color = OdTema.cores.texto2) {
     Text(texto, style = OdTema.tipografia.uiPequeno, color = cor)
@@ -265,7 +273,7 @@ fun LinhaValor(
             Spacer(Modifier.width(12.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(titulo, style = OdTema.tipografia.ui, color = c.texto, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(titulo, style = OdTema.tipografia.ui, color = c.texto, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (subtitulo != null) Text(subtitulo, style = OdTema.tipografia.uiPequeno, color = c.texto2, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (etiqueta != null) Text(etiqueta, style = OdTema.tipografia.uiPequeno.copy(fontWeight = FontWeight.SemiBold), color = c.aviso.texto)
         }

@@ -133,10 +133,10 @@ fun TelaPessoa(d: Dados, nav: Nav, id: Long) {
                 )
             }
             val euDevo = d.paresGeral.firstOrNull { it.devedor == d.euId && it.credor == id }
-            if (meDeve != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OdBotao("Cobrar ${reais(meDeve.centavos)}", { cobrar = true }, Modifier.weight(1f), tipo = OdTipoBotao.Primario)
-                OdBotao("Já me pagou", { nav.abrir(Tela.FormPagamento(null, null, Sugestao(id, d.euId, meDeve.centavos))) }, Modifier.weight(1f), navega = true)
-            }
+            if (meDeve != null) DoisBotoes(
+                { m -> OdBotao("Cobrar ${reais(meDeve.centavos)}", { cobrar = true }, m, tipo = OdTipoBotao.Primario) },
+                { m -> OdBotao("Já me pagou", { nav.abrir(Tela.FormPagamento(null, null, Sugestao(id, d.euId, meDeve.centavos))) }, m, navega = true) },
+            )
             if (euDevo != null) OdBotao(
                 "Paguei ${reais(euDevo.centavos)}", { nav.abrir(Tela.FormPagamento(null, null, Sugestao(d.euId, id, euDevo.centavos))) },
                 Modifier.fillMaxWidth(), tipo = OdTipoBotao.Primario, navega = true,
@@ -156,17 +156,18 @@ fun TelaPessoa(d: Dados, nav: Nav, id: Long) {
             }
             if (!pe.eu) {
                 OdTituloSecao("Pessoa")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (pe.arquivada) OdBotao("Desarquivar", { nav.vm.salvarPessoa(pe.copy(arquivada = false)); nav.toasts.mostrar("${pe.nome} voltou para a lista.") }, Modifier.weight(1f))
-                    else OdBotao("Arquivar", { dialogo = "arquivar" }, Modifier.weight(1f), tipo = OdTipoBotao.Contornado)
+                DoisBotoes({ m ->
+                    if (pe.arquivada) OdBotao("Desarquivar", { nav.vm.salvarPessoa(pe.copy(arquivada = false)); nav.toasts.mostrar("${pe.nome} voltou para a lista.") }, m)
+                    else OdBotao("Arquivar", { dialogo = "arquivar" }, m, tipo = OdTipoBotao.Contornado)
+                }, { m ->
                     OdBotao("Apagar", {
                         dialogo = when {
                             saldo != 0L || deve.isNotEmpty() || devem.isNotEmpty() -> "naoApaga"
                             d.temHistorico(id) -> "historico"
                             else -> "apagar"
                         }
-                    }, Modifier.weight(1f), tipo = OdTipoBotao.Destrutivo)
-                }
+                    }, m, tipo = OdTipoBotao.Destrutivo)
+                })
             }
             Spacer(Modifier.height(24.dp))
         }
@@ -257,18 +258,19 @@ private fun FolhaCobrar(d: Dados, nav: Nav, pe: PessoaEnt, s: SaldoPar, aoFechar
         PreviaMensagem(msg)
         Spacer(Modifier.height(12.dp))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (temTelefone) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OdBotao("WhatsApp", { aoFechar(); enviar(contexto, "whatsapp", pe.telefone!!, msg) }, Modifier.weight(1f), tipo = OdTipoBotao.Primario, habilitado = whatsapp)
-                OdBotao("Telegram", { aoFechar(); enviar(contexto, "telegram", pe.telefone!!, msg) }, Modifier.weight(1f), tipo = OdTipoBotao.Secundario)
-            }
+            if (temTelefone) DoisBotoes(
+                { m -> OdBotao("WhatsApp", { aoFechar(); enviar(contexto, "whatsapp", pe.telefone.orEmpty(), msg) }, m, tipo = OdTipoBotao.Primario, habilitado = whatsapp) },
+                { m -> OdBotao("Telegram", { aoFechar(); enviar(contexto, "telegram", pe.telefone.orEmpty(), msg) }, m, tipo = OdTipoBotao.Secundario) },
+            )
             if (temTelefone && !whatsapp) Nota("Falta o DDD no telefone de ${pe.nome} para abrir a conversa no WhatsApp.", OdTema.cores.aviso.texto)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OdBotao("Copiar", { copiar.setText(AnnotatedString(msg)); aoFechar(); nav.toasts.mostrar("Mensagem copiada.") }, Modifier.weight(1f), tipo = OdTipoBotao.Contornado)
+            DoisBotoes({ m ->
+                OdBotao("Copiar", { copiar.setText(AnnotatedString(msg)); aoFechar(); nav.toasts.mostrar("Mensagem copiada.") }, m, tipo = OdTipoBotao.Contornado)
+            }, { m ->
                 OdBotao(
-                    "Compartilhar…", { aoFechar(); compartilhar(contexto, msg) }, Modifier.weight(1f),
+                    "Compartilhar…", { aoFechar(); compartilhar(contexto, msg) }, m,
                     tipo = if (temTelefone) OdTipoBotao.Contornado else OdTipoBotao.Primario,
                 )
-            }
+            })
         }
     }
 }
@@ -360,12 +362,11 @@ fun FormPessoa(d: Dados, nav: Nav, id: Long?) {
     }
     TelaFormulario(if (original == null) "Adicionar pessoa" else "Editar ${original.nome}", nav, { salvar() }, habilitado = nome.isNotBlank() && !repetido, preenchido = listOf(nome, apelido, telefone)) {
         CampoTexto(nome, { nome = it }, "Nome", erro = if (repetido) "Já existe alguém com esse nome" else null, focar = original == null, foco = focoNome, aoEnter = { focoApelido.requestFocus() })
-        if (original == null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (original == null) DoisBotoes({ m ->
             OdBotao("Importar contato", {
                 try { contato.launch(Unit) } catch (e: ActivityNotFoundException) { nav.toasts.mostrar("Este celular não tem um app de contatos.", OdTipoToast.Erro) }
-            }, Modifier.weight(1f))
-            OdBotao("Salvar e pôr outra", { salvar(outra = true) }, Modifier.weight(1f), habilitado = nome.isNotBlank() && !repetido)
-        }
+            }, m)
+        }, { m -> OdBotao("Salvar e pôr outra", { salvar(outra = true) }, m, habilitado = nome.isNotBlank() && !repetido) })
         CampoTexto(apelido, { apelido = it }, "Apelido (opcional)", foco = focoApelido, aoEnter = { focoTelefone.requestFocus() })
         CampoTexto(telefone, { telefone = it }, "Telefone (opcional)", dica = "(48) 99999-9999", teclado = KeyboardType.Phone, foco = focoTelefone)
         Nota("Com telefone, o botão Cobrar abre a conversa no WhatsApp com a mensagem pronta.")

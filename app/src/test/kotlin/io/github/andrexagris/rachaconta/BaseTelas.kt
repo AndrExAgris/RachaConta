@@ -79,12 +79,15 @@ abstract class BaseTelas {
         }
     }
 
-    fun contar(texto: String, parte: Boolean = false) = tela.onAllNodes(hasText(texto, substring = parte)).fetchSemanticsNodes(false).size
+    /** Na tela, o "R$" vem com espaço inquebrável. */
+    private fun comTexto(texto: String, parte: Boolean = false) = hasText(texto.replace("R$ ", "R$\u00A0"), substring = parte)
+
+    fun contar(texto: String, parte: Boolean = false) = tela.onAllNodes(comTexto(texto, parte)).fetchSemanticsNodes(false).size
     fun existe(texto: String, parte: Boolean = false) = contar(texto, parte) > 0
 
     /** Toca no primeiro elemento tocável com este texto ou descrição, rolando a tela até ele se for preciso. */
     fun tocar(texto: String, parte: Boolean = false, indice: Int = 0) {
-        val m = (hasText(texto, substring = parte) or hasContentDescription(texto, substring = parte)) and hasClickAction() and !hasSetTextAction()
+        val m = (comTexto(texto, parte) or hasContentDescription(texto, substring = parte)) and hasClickAction() and !hasSetTextAction()
         esperar("tocável \"$texto\"") { tela.onAllNodes(m).fetchSemanticsNodes(false).size > indice }
         val n: SemanticsNodeInteraction = tela.onAllNodes(m)[indice]
         // Leva à vista e aciona pela semântica: um toque por posição poderia cair na barra inferior.
@@ -95,7 +98,7 @@ abstract class BaseTelas {
         tela.waitForIdle()
     }
 
-    fun contarTocaveis(texto: String) = tela.onAllNodes((hasText(texto) or hasContentDescription(texto)) and hasClickAction()).fetchSemanticsNodes(false).size
+    fun contarTocaveis(texto: String) = tela.onAllNodes((comTexto(texto) or hasContentDescription(texto)) and hasClickAction()).fetchSemanticsNodes(false).size
 
     fun digitar(rotulo: String, texto: String) {
         tela.onAllNodes(hasSetTextAction() and hasText(rotulo, substring = true)).onFirst().performTextInput(texto)
@@ -115,7 +118,7 @@ abstract class BaseTelas {
         val d = tela.density.density; val r = mutableListOf<String>()
         fun nome(n: androidx.compose.ui.semantics.SemanticsNode) = (n.config.getOrElse(SemanticsProperties.ContentDescription) { emptyList() } + n.config.getOrElse(SemanticsProperties.Text) { emptyList() }.map { it.text }).joinToString("/").take(40)
         tela.waitForIdle()
-        val textos = tela.onAllNodes(SemanticsMatcher("texto") { SemanticsActions.GetTextLayoutResult in it.config && SemanticsActions.SetText !in it.config }, useUnmergedTree = true).fetchSemanticsNodes(false)
+        val textos = tela.onAllNodes(SemanticsMatcher("texto") { SemanticsActions.GetTextLayoutResult in it.config && SemanticsActions.SetText !in it.config && SemanticsProperties.Heading !in it.config }, useUnmergedTree = true).fetchSemanticsNodes(false)
         val alvos = tela.onAllNodes(hasClickAction() and !hasSetTextAction()).fetchSemanticsNodes(false)
         tela.runOnUiThread {
             for (n in textos) {

@@ -44,7 +44,7 @@ fun TelaFormulario(
     var descartar by remember { mutableStateOf(false) }
     val mudou = aoSalvar != null && agora != aoAbrir
     BackHandler(enabled = mudou) { descartar = true }
-    if (descartar) OdDialogo("Descartar o que foi preenchido?", null, "Descartar", { descartar = false; nav.voltar() }, { descartar = false }, cancelar = "Continuar preenchendo")
+    if (descartar) OdDialogo("Descartar o que foi preenchido?", null, "Descartar", { descartar = false; nav.voltar() }, { descartar = false }, cancelar = "Continuar preenchendo", destrutivo = true)
     OdTelaApp(
         titulo, aoVoltar = { if (mudou) descartar = true else nav.voltar() }, toasts = nav.toasts, acoes = acoes,
         barraInferior = {

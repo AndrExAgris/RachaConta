@@ -21,6 +21,7 @@ Como retomar: ler esta tabela, `git log`, e seguir no próximo ciclo. Fotos de c
 | 11 | histórico | Agrupado por mês, com busca por título ou pessoa, total do que foi filtrado, Limpar filtros; só desenha o que está à vista (2.000 lançamentos abrem na hora) |
 | 12 | backup e configurações | Arquivo danificado ou de versão mais nova é recusado (antes entrava e o app não abria mais); importar tem Desfazer; mostra a data do último backup; sobrescrever um arquivo maior não deixa restos; teste da migração do banco |
 | 13 | lançar gasto (de novo) | Voltar com algo preenchido pergunta antes de descartar (em todos os formulários); valores muito altos com vários pagadores ou partes não estouram mais a conta |
+| 14 | telas pequenas e fonte grande | Nenhum texto cortado nem alvo menor que 48 dp em tela de 360 dp com fonte 1,3 (o botão mostrava "Cobrar R$" sem o valor); botões lado a lado se empilham; o R$ não se separa do número; teste que confere isso em todas as telas |
 
 ## Decisões conservadoras (para o André rever)
 
@@ -30,4 +31,4 @@ Como retomar: ler esta tabela, `git log`, e seguir no próximo ciclo. Fotos de c
 
 ## Próxima área
 
-Ciclo 14: telas pequenas e fonte grande (textos cortados, botões lado a lado).
+Ciclo 15: um rolê inteiro do começo ao fim e revisão geral.

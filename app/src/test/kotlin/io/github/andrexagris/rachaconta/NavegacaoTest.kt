@@ -45,8 +45,8 @@ class NavegacaoTest : BaseTelas() {
 
     @Test fun eventoNovoAbreAoSalvar() {
         abrir(Exemplo.cheio); tocar("Novo lançamento"); tocar("Novo evento"); digitar("Nome do evento", "Praia"); tocar("Todos"); tocar("Salvar")
-        esperar { existe("Fechar evento e levar para a conta geral") && existe("9 pessoas") }; Thread.sleep(300); tela.waitForIdle()
-        assertTrue(existe("Fechar evento e levar para a conta geral"))
+        esperar { existe("Fechar evento") && existe("9 pessoas") }; Thread.sleep(300); tela.waitForIdle()
+        assertTrue(existe("Fechar evento"))
     }
 
     @Test fun apagarEventoVoltaUmaTelaSo() {

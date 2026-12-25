@@ -36,7 +36,7 @@ class EventoTest : BaseTelas() {
 
     @Test fun fecharEDesfazer() {
         val b = Exemplo.cheio.let { x -> x.copy(lancamentos = x.lancamentos.filter { it.id != 9L }, participacoes = x.participacoes.filter { it.lancamentoId != 9L }) }
-        abrir(b); val antes = tudo(); tocar("Churrasco", true); tocar("Fechar evento e levar", true); foto("evento-fechar"); tocar("Fechar evento")
+        abrir(b); val antes = tudo(); tocar("Churrasco", true); tocar("Fechar evento"); foto("evento-fechar"); tocar("Fechar evento", indice = 1)
         esperar("fechado") { tudo().eventos.all { it.fechado } }
         assertEquals(0L, tudo().paraDados().liqGeral.values.sum())
         esperar { existe("Desfazer") }; tocar("Desfazer"); esperar("reaberto") { iguais(antes, tudo()) }

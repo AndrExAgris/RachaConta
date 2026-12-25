@@ -91,7 +91,7 @@ fun TelaHistorico(d: Dados, nav: Nav) {
                 contentPadding = PaddingValues(horizontal = OdMedidas.gradeMargemCompacta, vertical = OdEspacos.e4),
             ) {
                 item("busca") { CampoTexto(termo, { termo = it }, "Buscar", dica = "Título ou pessoa") }
-                item("periodo") { OdSegmentado(listOf("mes" to "Este mês", "3meses" to "3 meses", "ano" to "1 ano", "tudo" to "Tudo"), periodo, { periodo = it }) }
+                item("periodo") { OdSegmentado(listOf("mes" to "Mês", "3meses" to "3 meses", "ano" to "1 ano", "tudo" to "Tudo"), periodo, { periodo = it }) }
                 // As pessoas mais recentes a um toque; as outras, pela busca.
                 item("pessoas") {
                     Chips {

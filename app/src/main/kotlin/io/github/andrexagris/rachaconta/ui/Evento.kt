@@ -1,5 +1,7 @@
 package io.github.andrexagris.rachaconta.ui
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import io.github.andrexagris.rachaconta.logica.Cobranca
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.rememberScrollState
@@ -96,8 +98,9 @@ fun TelaEvento(d: Dados, nav: Nav, id: Long) {
                     }
                     if (d.euId in parts && lancs.isNotEmpty()) {
                         val saldo = d.meuSaldoEvento(id)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Sua parte: ${reais(d.minhaParteEvento(id))}", style = OdTema.tipografia.ui, color = OdTema.cores.texto2, modifier = Modifier.weight(1f))
+                        @OptIn(ExperimentalLayoutApi::class)
+                        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+                            Text("Sua parte: ${reais(d.minhaParteEvento(id))}", style = OdTema.tipografia.ui, color = OdTema.cores.texto2)
                             Text(
                                 when { saldo > 0 -> "Você recebe ${reais(saldo)}"; saldo < 0 -> "Você deve ${reais(saldo)}"; else -> "Você está em dia" },
                                 style = OdTema.tipografia.uiMedio, color = when { saldo > 0 -> corReceber(); saldo < 0 -> corPagar(); else -> OdTema.cores.texto2 },
@@ -129,7 +132,7 @@ fun TelaEvento(d: Dados, nav: Nav, id: Long) {
                 } else AbaAcertoEvento(d, nav, e)
 
                 if (aberto) OdBotao(
-                    "Fechar evento e levar para a conta geral",
+                    "Fechar evento",
                     { dialogo = if (pendentes.isNotEmpty()) "pendentes" else "fechar" }, Modifier.fillMaxWidth(), tipo = OdTipoBotao.Secundario,
                 ) else {
                     val linhas = d.linhas.filter { it.eventoId == id }
