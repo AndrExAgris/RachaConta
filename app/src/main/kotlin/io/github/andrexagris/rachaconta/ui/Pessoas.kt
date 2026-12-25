@@ -1,5 +1,7 @@
 package io.github.andrexagris.rachaconta.ui
 
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.focus.FocusRequester
 import io.github.andrexagris.rachaconta.logica.Selecao
 import io.github.andrexagris.rachaconta.logica.Saldos
@@ -237,7 +239,9 @@ private fun FolhaCobrar(d: Dados, nav: Nav, pe: PessoaEnt, s: SaldoPar, aoFechar
     val pix = d.eu?.pix?.takeIf { it.isNotBlank() }
     val nome = pe.apelido?.takeIf { it.isNotBlank() } ?: pe.nome
     val msg = Cobranca.mensagem(formato, nome, s.motivos, s.centavos, if (incluirPix) pix else null)
+    val whatsapp = pe.telefone?.let { Cobranca.numeroWhatsApp(it) } != null
     val temTelefone = !pe.telefone.isNullOrBlank()
+    val copiar = LocalClipboardManager.current
 
     MenuFlutuante(aoFechar, titulo = "Cobrar ${pe.nome}") {
         OdSegmentado(listOf(FormatoCobranca.CURTA to "Curta", FormatoCobranca.DETALHADA to "Detalhada"), formato, {
@@ -254,13 +258,17 @@ private fun FolhaCobrar(d: Dados, nav: Nav, pe: PessoaEnt, s: SaldoPar, aoFechar
         Spacer(Modifier.height(12.dp))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (temTelefone) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OdBotao("WhatsApp", { aoFechar(); enviar(contexto, "whatsapp", pe.telefone!!, msg) }, Modifier.weight(1f), tipo = OdTipoBotao.Primario)
+                OdBotao("WhatsApp", { aoFechar(); enviar(contexto, "whatsapp", pe.telefone!!, msg) }, Modifier.weight(1f), tipo = OdTipoBotao.Primario, habilitado = whatsapp)
                 OdBotao("Telegram", { aoFechar(); enviar(contexto, "telegram", pe.telefone!!, msg) }, Modifier.weight(1f), tipo = OdTipoBotao.Secundario)
             }
-            OdBotao(
-                "Compartilhar…", { aoFechar(); compartilhar(contexto, msg) }, Modifier.fillMaxWidth(),
-                tipo = if (temTelefone) OdTipoBotao.Contornado else OdTipoBotao.Primario,
-            )
+            if (temTelefone && !whatsapp) Nota("Falta o DDD no telefone de ${pe.nome} para abrir a conversa no WhatsApp.", OdTema.cores.aviso.texto)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OdBotao("Copiar", { copiar.setText(AnnotatedString(msg)); aoFechar(); nav.toasts.mostrar("Mensagem copiada.") }, Modifier.weight(1f), tipo = OdTipoBotao.Contornado)
+                OdBotao(
+                    "Compartilhar…", { aoFechar(); compartilhar(contexto, msg) }, Modifier.weight(1f),
+                    tipo = if (temTelefone) OdTipoBotao.Contornado else OdTipoBotao.Primario,
+                )
+            }
         }
     }
 }
@@ -284,14 +292,9 @@ private fun PreviaMensagem(msg: String) {
     }
 }
 
-private fun soDigitos(tel: String): String {
-    val d = tel.filter { it.isDigit() }
-    return if (d.length in 10..11 && !tel.trim().startsWith("+")) "55$d" else d
-}
-
 fun enviar(contexto: Context, canal: String, telefone: String, msg: String) {
     val intent = when (canal) {
-        "whatsapp" -> Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/${soDigitos(telefone)}?text=${Uri.encode(msg)}"))
+        "whatsapp" -> Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/${Cobranca.numeroWhatsApp(telefone)}?text=${Uri.encode(msg)}"))
         "telegram" -> Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, msg).setPackage("org.telegram.messenger")
         "sms" -> Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + telefone.filter { it.isDigit() || it == '+' })).putExtra("sms_body", msg)
         else -> null
@@ -300,8 +303,8 @@ fun enviar(contexto: Context, canal: String, telefone: String, msg: String) {
     try { contexto.startActivity(intent) } catch (e: ActivityNotFoundException) { compartilhar(contexto, msg) }
 }
 
-fun compartilhar(contexto: Context, msg: String) {
-    contexto.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, msg), "Cobrar por"))
+fun compartilhar(contexto: Context, msg: String, titulo: String = "Cobrar por") {
+    contexto.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, msg), titulo))
 }
 
 /** Seletor de contatos do Android que devolve um telefone escolhido (sem permissão de ler a agenda). */

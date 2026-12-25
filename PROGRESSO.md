@@ -17,6 +17,7 @@ Como retomar: ler esta tabela, `git log`, e seguir no próximo ciclo. Fotos de c
 | 7 | eventos | Sua parte e seu saldo no cartão do evento; participantes entram com um toque cada, sem reabrir o menu; apagar e fechar evento têm Desfazer; prévia do fechamento em lista; nome já com o teclado aberto |
 | 8 | início e saldos | Cada saldo diz de onde vem (te deve · Uber, Açaí); seu saldo no cartão do evento; listas mais compactas; datas curtas (hoje, ontem); "Você pagou" no lugar de "Pago por Eu"; tocar no topo abre o detalhe |
 | 9 | pessoas | Cadastro em série ("Salvar e pôr outra"), nome já com o teclado aberto, busca com mais de 8 pessoas, saldo comigo na lista e em primeiro na tela da pessoa, arquivar e apagar com Desfazer, textos sem supor gênero |
+| 10 | cobrar e mensagens com Pix | WhatsApp abre mesmo com zero antes do DDD (048…) e avisa quando falta o DDD; mensagem curta sem "Pelo pizza"; botão Copiar; "Mandar o acerto no grupo" no evento |
 
 ## Decisões conservadoras (para o André rever)
 
@@ -26,4 +27,4 @@ Como retomar: ler esta tabela, `git log`, e seguir no próximo ciclo. Fotos de c
 
 ## Próxima área
 
-Ciclo 10: cobrar e mensagens com Pix (telefone com zero, texto da mensagem, resumo do evento).
+Ciclo 11: histórico (por mês, busca, lista leve).

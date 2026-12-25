@@ -43,13 +43,13 @@ class NavegacaoTest : BaseTelas() {
 
     @Test fun eventoNovoAbreAoSalvar() {
         abrir(Exemplo.cheio); tocar("Novo lançamento"); tocar("Novo evento"); digitar("Nome do evento", "Praia"); tocar("Todos"); tocar("Salvar")
-        esperar { existe("9 pessoas") }; Thread.sleep(300); tela.waitForIdle()
+        esperar { existe("Fechar evento e levar para a conta geral") && existe("9 pessoas") }; Thread.sleep(300); tela.waitForIdle()
         assertTrue(existe("Fechar evento e levar para a conta geral"))
     }
 
     @Test fun apagarEventoVoltaUmaTelaSo() {
         abrir(Exemplo.cheio); tocar("Histórico"); tocar("Rolê do shopping", true); tocar("Apagar evento"); tocar("Apagar")
-        esperar { existe("Lançamentos avulsos") }; Thread.sleep(300); tela.waitForIdle()
+        esperar { existe("Dezembro de 2026") }; Thread.sleep(300); tela.waitForIdle()
         assertTrue("continua no Histórico", existe("Histórico") && !existe("Racha Conta"))
     }
 }

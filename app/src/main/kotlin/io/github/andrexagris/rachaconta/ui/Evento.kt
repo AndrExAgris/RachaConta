@@ -1,5 +1,7 @@
 package io.github.andrexagris.rachaconta.ui
 
+import io.github.andrexagris.rachaconta.logica.Cobranca
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import io.github.andrexagris.rachaconta.logica.Selecao
@@ -347,6 +349,18 @@ private fun ListaAcerto(d: Dados, nav: Nav, movs: List<Movimento>, padraoOtimiza
             }
         }
     }
+    // O acerto do evento em texto, para mandar no grupo.
+    val contexto = LocalContext.current
+    if (eventoId != null) OdBotao(
+        "Mandar o acerto no grupo",
+        {
+            // Vale a mesma escolha do Cobrar: incluir ou não a chave Pix.
+            val incluirPix = contexto.getSharedPreferences("cobranca", android.content.Context.MODE_PRIVATE).getBoolean("incluirPix", true)
+            val texto = Cobranca.resumoEvento(d.eventoPorId[eventoId]?.nome ?: "Evento", d.totalGastoEvento(eventoId), lista, d.euId, d::nome, d.eu?.pix?.takeIf { incluirPix })
+            compartilhar(contexto, texto, "Mandar o acerto por")
+        },
+        Modifier.fillMaxWidth(), tipo = OdTipoBotao.Contornado,
+    )
     confirmar?.let { t ->
         OdDialogo(
             "${d.quem(t.de, true)} pagou ${reais(t.centavos)} para ${d.quem(t.para)}?", "O pagamento entra" + (if (eventoId != null) " no evento" else " na conta geral") + " e abate a dívida.",

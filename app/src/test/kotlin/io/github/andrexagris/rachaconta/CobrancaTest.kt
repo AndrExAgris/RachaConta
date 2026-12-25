@@ -117,7 +117,7 @@ class CobrancaTest {
     @Test fun curtaSemEComPix() {
         val s = parBEu(mes)
         val curta = Cobranca.mensagem(FormatoCobranca.CURTA, "B", s.motivos, s.centavos, null, zona)
-        assertEquals("Oi, B! Pelo Rolê do shopping e pelo Uber da UDESC, ficou R$ 23,50.", curta)
+        assertEquals("Oi, B! Ficou R$ 23,50 entre a gente (Rolê do shopping e Uber da UDESC).", curta)
         val comPix = Cobranca.mensagem(FormatoCobranca.CURTA, "B", s.motivos, s.centavos, "eu@exemplo.com", zona)
         assertEquals("$curta\n\nPix: eu@exemplo.com", comPix)
         // Chave em branco conta como sem chave.
@@ -131,5 +131,32 @@ class CobrancaTest {
         assertFalse(sem.contains("Pix"))
         val com = Cobranca.mensagem(FormatoCobranca.DETALHADA, "B", s.motivos, s.centavos, "48999990000", zona)
         assertEquals("$sem\n\nPix: 48999990000", com)
+    }
+
+    @Test fun curtaSemTituloESemRepetir() {
+        fun m(titulo: String, i: Long) = io.github.andrexagris.rachaconta.logica.Motivo(io.github.andrexagris.rachaconta.logica.Origem.DeLancamento(i, titulo, i, Tipo.GASTO), 100)
+        assertEquals("Oi, B! Ficou R$ 5,00 entre a gente.", Cobranca.curta("B", listOf(m("Dívida", 1)), 500, null))
+        assertEquals("Oi, B! Ficou R$ 5,00 entre a gente (Uber).", Cobranca.curta("B", listOf(m("Uber", 1), m("Uber", 2)), 500, null))
+        assertEquals("Oi, B! Ficou R$ 5,00 entre a gente (T5, T4, T3 e mais 2).", Cobranca.curta("B", (1L..5L).map { m("T$it", it) }, 500, null))
+    }
+
+    @Test fun numeroParaOWhatsApp() {
+        val certo = "5548999990000"
+        for (t in listOf("48 99999-0000", "(048) 99999-0000", "+55 48 99999-0000", "55 48 99999-0000", "0 15 48 99999-0000", "0055 48 99999-0000")) assertEquals(t, certo, Cobranca.numeroWhatsApp(t))
+        assertEquals("554833330000", Cobranca.numeroWhatsApp("48 3333-0000"))
+        assertEquals("5555999990000", Cobranca.numeroWhatsApp("55 99999-0000")) // DDD 55 (RS)
+        assertEquals("351912345678", Cobranca.numeroWhatsApp("+351 912 345 678"))
+        assertEquals(null, Cobranca.numeroWhatsApp("99999-0000")); assertEquals(null, Cobranca.numeroWhatsApp(""))
+    }
+
+    @Test fun resumoDoEventoParaOGrupo() {
+        val nomes = mapOf(EU to "Eu", B to "Bia", C to "Caio")
+        val ts = listOf(io.github.andrexagris.rachaconta.logica.Transferencia(B, EU, 1000), io.github.andrexagris.rachaconta.logica.Transferencia(C, B, 250))
+        assertEquals(
+            "Praia: R$ 90,00 no total.\nPara acertar:\n• Bia paga R$ 10,00 para mim\n• Caio paga R$ 2,50 para Bia\n\nPix: chave",
+            Cobranca.resumoEvento("Praia", 9000, ts, EU, nomes::getValue, "chave"),
+        )
+        // Ninguém me paga: a chave não vai junto.
+        assertFalse(Cobranca.resumoEvento("Praia", 9000, ts.drop(1), EU, nomes::getValue, "chave").contains("Pix"))
     }
 }

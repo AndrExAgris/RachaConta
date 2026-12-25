@@ -26,16 +26,49 @@ object Cobranca {
             FormatoCobranca.DETALHADA -> detalhada(nome, motivos, total, pix, zona)
         }
 
-    /** "Oi, B! Pelo rolê do shopping e pelos Ubers, ficou R$ 23,50." */
+    /** "Oi, B! Ficou R$ 23,50 entre a gente (rolê do shopping, Uber e açaí)." Sem artigo: serve para qualquer título. */
     fun curta(nome: String, motivos: List<Motivo>, total: Long, pix: String?): String {
-        val titulos = motivos.filter { it.centavos > 0 }.sortedByDescending { it.origem.data }.map { it.origem.titulo }.distinct()
-        val pelos = when {
+        val titulos = motivos.filter { it.centavos > 0 }.sortedByDescending { it.origem.data }.map { it.origem.titulo.trim() }
+            .filter { it != "Dívida" && it != "Pagamento" }.distinct()
+        val de = when {
             titulos.isEmpty() -> ""
-            titulos.size == 1 -> "Pelo ${titulos[0]}, "
-            titulos.size <= 4 -> "Pelo " + titulos.dropLast(1).joinToString(", pelo ") + " e pelo ${titulos.last()}, "
-            else -> "Pelo " + titulos.take(3).joinToString(", pelo ") + " e outros, "
+            titulos.size == 1 -> " (${titulos[0]})"
+            titulos.size <= 4 -> " (" + titulos.dropLast(1).joinToString(", ") + " e ${titulos.last()})"
+            else -> " (" + titulos.take(3).joinToString(", ") + " e mais ${titulos.size - 3})"
         }
-        return "Oi, $nome! ${pelos}ficou ${valor(total)}." + rodapePix(pix)
+        return "Oi, $nome! Ficou ${valor(total)} entre a gente$de." + rodapePix(pix)
+    }
+
+    /**
+     * O acerto de um evento, para mandar no grupo: quem paga quanto a quem. [nome] dá o nome de cada pessoa; [eu] aparece
+     * em primeira pessoa. A chave Pix só entra se alguém tiver que me pagar.
+     */
+    fun resumoEvento(evento: String, total: Long, acerto: List<Transferencia>, eu: Long, nome: (Long) -> String, pix: String?): String {
+        val linhas = acerto.map { t ->
+            when (eu) {
+                t.de -> "• Eu pago ${valor(t.centavos)} para ${nome(t.para)}"
+                t.para -> "• ${nome(t.de)} paga ${valor(t.centavos)} para mim"
+                else -> "• ${nome(t.de)} paga ${valor(t.centavos)} para ${nome(t.para)}"
+            }
+        }
+        return "$evento: ${valor(total)} no total.\n" + (if (linhas.isEmpty()) "Tudo acertado!" else "Para acertar:\n" + linhas.joinToString("\n")) +
+            rodapePix(pix.takeIf { acerto.any { t -> t.para == eu } })
+    }
+
+    /**
+     * Número para o link do WhatsApp (só dígitos, com o país), ou null se faltar o DDD. Sem "+", é do Brasil: aceita o
+     * zero antes do DDD (048…) e o código da operadora (0 15 48…).
+     */
+    fun numeroWhatsApp(telefone: String): String? {
+        val t = telefone.trim(); val d = t.filter { it.isDigit() }
+        if (t.startsWith("+")) return d.takeIf { it.length >= 8 }
+        if (d.startsWith("00")) return d.drop(2).takeIf { it.length >= 8 }
+        val semZero = d.trimStart('0').let { if (d.startsWith("0") && it.length in 12..13) it.drop(2) else it }
+        return when {
+            semZero.length in 10..11 -> "55$semZero"
+            semZero.length in 12..13 && semZero.startsWith("55") -> semZero
+            else -> null
+        }
     }
 
     /** Linhas da tabela, da mais antiga para a mais nova; se os motivos não somarem o total, uma linha de ajuste fecha a conta. */
