@@ -118,9 +118,15 @@ fun TelaPessoa(d: Dados, nav: Nav, id: Long) {
                     when { saldo > 0 -> corReceber(); saldo < 0 -> corPagar(); else -> OdTema.cores.texto2 },
                 )
             }
+            val euDevo = d.paresGeral.firstOrNull { it.devedor == d.euId && it.credor == id }
             if (meDeve != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OdBotao("Cobrar ${reais(meDeve.centavos)}", { cobrar = true }, tipo = OdTipoBotao.Primario)
+                OdBotao("Cobrar ${reais(meDeve.centavos)}", { cobrar = true }, Modifier.weight(1f), tipo = OdTipoBotao.Primario)
+                OdBotao("Já me pagou", { nav.abrir(Tela.FormPagamento(null, null, Sugestao(id, d.euId, meDeve.centavos))) }, Modifier.weight(1f), navega = true)
             }
+            if (euDevo != null) OdBotao(
+                "Paguei ${reais(euDevo.centavos)}", { nav.abrir(Tela.FormPagamento(null, null, Sugestao(d.euId, id, euDevo.centavos))) },
+                Modifier.fillMaxWidth(), tipo = OdTipoBotao.Primario, navega = true,
+            )
             if (deve.isEmpty() && devem.isEmpty()) OdAjuda("Nenhum saldo com ninguém na conta geral. Eventos abertos só entram aqui quando forem fechados.")
             if (deve.isNotEmpty()) {
                 OdTituloSecao(if (pe.eu) "Você deve" else "${pe.nome} deve")

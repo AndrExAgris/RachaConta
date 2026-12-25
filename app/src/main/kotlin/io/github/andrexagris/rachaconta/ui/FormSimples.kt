@@ -1,5 +1,10 @@
 package io.github.andrexagris.rachaconta.ui
 
+import androidx.compose.ui.platform.LocalFocusManager
+import io.github.andrexagris.rachaconta.logica.Saldos
+import io.github.andrexagris.rachaconta.logica.Origem
+import io.github.andrexagris.opendesign.OdTituloSecao
+import io.github.andrexagris.opendesign.OdPainel
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
@@ -39,21 +44,22 @@ import io.github.andrexagris.rachaconta.logica.Tipo
  * As duas pessoas começam sem escolha.
  */
 @Composable
-fun FormPagamentoOuDivida(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?, divida: Boolean) {
+fun FormPagamentoOuDivida(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?, divida: Boolean, sugestao: Sugestao? = null) {
     val original = id?.let { d.completos[it] }
     val ol = original?.l
     val pagador = original?.pagadores?.firstOrNull()?.pessoaId
     val participante = original?.participacoes?.firstOrNull()?.pessoaId
-    var digitos by rememberSaveable { mutableStateOf(ol?.total?.toString() ?: "") }
+    var digitos by rememberSaveable { mutableStateOf((ol?.total ?: sugestao?.centavos)?.toString() ?: "") }
     // primeira = quem pagou (pagamento) ou quem deve (dívida); segunda = para quem
-    var primeira by rememberSaveable { mutableStateOf(if (divida) participante else pagador) }
-    var segunda by rememberSaveable { mutableStateOf(if (divida) pagador else participante) }
+    var primeira by rememberSaveable { mutableStateOf(if (divida) participante else pagador ?: sugestao?.de) }
+    var segunda by rememberSaveable { mutableStateOf(if (divida) pagador else participante ?: sugestao?.para) }
     var descricao by rememberSaveable { mutableStateOf(ol?.titulo?.takeIf { divida && it != "Dívida" } ?: "") }
     var dataHora by rememberSaveable { mutableStateOf(ol?.dataHora) }
     var eventoId by rememberSaveable { mutableStateOf(ol?.eventoId ?: eventoIdInicial) }
     var escolherEvento by rememberSaveable { mutableStateOf(false) }
     var confirmarApagar by rememberSaveable { mutableStateOf(false) }
     val focoValor = remember { FocusRequester() }
+    val foco = LocalFocusManager.current
 
     val total = digitosParaCentavos(digitos)
     val evento = eventoId?.let { d.eventoPorId[it] }
@@ -95,16 +101,31 @@ fun FormPagamentoOuDivida(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?,
     }
 
     val a = primeira; val b = segunda
+    // Os saldos de onde este lançamento entra (sem ele mesmo, ao editar).
+    val movs = (if (eventoId == null) d.movGeral else d.movEvento(eventoId!!)).filter { (it.origem as? Origem.DeLancamento)?.id != id || id == null }
+    val pares = if (divida || ol != null || total > 0) emptyList() else Saldos.pares(movs, d.ordem)
+        .sortedByDescending { it.devedor == d.euId || it.credor == d.euId }
     TelaFormulario(
         when { ol != null -> "Editar $nomeTipo"; divida -> "Nova dívida"; else -> "Novo pagamento" }, nav, if (editavel) ({ salvar() }) else null, habilitado = total > 0,
         resumo = if (total <= 0 || a == null || b == null) null
-        else if (divida) "${d.quem(a, true)} deve ${reais(total)} a ${d.quem(b)}." else "${d.quem(a, true)} pagou ${reais(total)} para ${d.quem(b)}.",
+        else if (divida) "${d.quem(a, true)} deve ${reais(total)} a ${d.quem(b)}." else "${d.quem(a, true)} pagou ${reais(total)} para ${d.quem(b)}. " + comoFica(d, a, b, Saldos.entre(movs, a, b), total),
         acoes = { if (ol != null && editavel) OdBotaoIcone(OdIcones.Lixeira, "Apagar $nomeTipo", { confirmarApagar = true }) },
     ) {
             if (!editavel) Nota("Este lançamento é de um evento fechado. Reabra o evento para editar.", OdTema.cores.aviso.texto)
             // Dívida: descrição no topo (teclado normal), Enter passa para o valor. Pagamento: só o valor, já com o teclado numérico.
             if (divida) CampoTexto(descricao, { descricao = it }, "Descrição (opcional)", dica = "Ex.: ingresso do show", focar = ol == null, aoEnter = { focoValor.requestFocus() })
-            CampoCentavos(digitos, { digitos = it }, Modifier.fillMaxWidth(), grande = true, focar = ol == null && !divida, foco = focoValor)
+            CampoCentavos(digitos, { digitos = it }, Modifier.fillMaxWidth(), grande = true, focar = ol == null && !divida && sugestao == null, foco = focoValor)
+            // Saldos que já existem: um toque preenche o pagamento inteiro.
+            if (pares.isNotEmpty()) {
+                OdTituloSecao(if (evento != null) "Acertar um saldo do evento" else "Acertar um saldo")
+                OdPainel {
+                    Column {
+                        for (s in pares.take(6)) LinhaValor(
+                            "${d.quem(s.devedor, true)} deve a ${d.quem(s.credor)}", null, reais(s.centavos),
+                        ) { digitos = s.centavos.toString(); primeira = s.devedor; segunda = s.credor; foco.clearFocus() }
+                    }
+                }
+            }
             AnimatedVisibility(total > 0) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     RotuloCampo(if (divida) "Quem deve?" else "Quem pagou?")
@@ -138,4 +159,14 @@ fun FormPagamentoOuDivida(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?,
         "Apagar esta $nomeTipo?", "Os saldos são recalculados na hora. Dá para desfazer logo depois.",
         "Apagar", { confirmarApagar = false; apagarComDesfazer(nav, original) }, { confirmarApagar = false },
     )
+}
+
+/** O que sobra entre os dois depois de um pagamento de [total], sabendo que [a] devia [devia] a [b] (negativo: o contrário). */
+fun comoFica(d: Dados, a: Long, b: Long, devia: Long, total: Long): String {
+    val resta = devia - total
+    return when {
+        resta == 0L -> "Fica tudo acertado entre os dois."
+        resta > 0 -> "Ainda ficam faltando ${reais(resta)}."
+        else -> "${d.quem(b, true)} passa a dever ${reais(resta)} a ${d.quem(a)}."
+    }
 }

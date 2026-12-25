@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.github.andrexagris.opendesign.OdPreferencias
@@ -98,14 +99,13 @@ abstract class BaseTelas {
         tela.waitForIdle()
     }
 
-    /** O campo de valor em dinheiro (o único campo sem rótulo); [indice] quando há vários na tela. */
-    fun digitarValor(digitos: String, indice: Int = 0) {
-        val m = SemanticsMatcher("campo de valor") {
+    private val campoDeValor = SemanticsMatcher("campo de valor") {
             SemanticsActions.SetText in it.config && it.config.getOrElse(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription) { emptyList() }.any { d -> d.startsWith("Valor") }
         }
-        tela.onAllNodes(m)[indice].performTextInput(digitos)
-        tela.waitForIdle()
-    }
+
+    /** O campo de valor em dinheiro; [indice] quando há vários na tela. */
+    fun digitarValor(digitos: String, indice: Int = 0) { tela.onAllNodes(campoDeValor)[indice].performTextInput(digitos); tela.waitForIdle() }
+    fun trocarValor(digitos: String) { tela.onAllNodes(campoDeValor)[0].performTextReplacement(digitos); tela.waitForIdle() }
 
     /** Grava a tela em -Pfotos=<pasta>; sem a opção, só confere que a tela desenha. */
     @OptIn(ExperimentalRoborazziApi::class)

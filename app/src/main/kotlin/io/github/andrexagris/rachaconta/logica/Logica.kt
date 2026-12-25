@@ -178,6 +178,11 @@ object Saldos {
             .filter { it.centavos != 0L }
             .sortedByDescending { it.origem.data }
 
+    /** Quanto [a] deve a [b], compensado (negativo: é [b] quem deve a [a]). */
+    fun entre(movimentos: List<Movimento>, a: Long, b: Long): Long = movimentos.sumOf {
+        when { it.devedor == a && it.credor == b -> it.centavos; it.devedor == b && it.credor == a -> -it.centavos; else -> 0L }
+    }
+
     /** Saldo líquido de cada pessoa: positivo = tem a receber, negativo = tem a pagar. A soma é sempre zero. */
     fun liquidos(movimentos: List<Movimento>): Map<Long, Long> {
         val r = mutableMapOf<Long, Long>()

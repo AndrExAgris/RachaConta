@@ -52,7 +52,7 @@ sealed interface Tela {
     @Serializable data class Pessoa(val id: Long) : Tela
     @Serializable data class FormPessoa(val id: Long?) : Tela
     @Serializable data class FormGasto(val id: Long?, val eventoId: Long?) : Tela
-    @Serializable data class FormPagamento(val id: Long?, val eventoId: Long?) : Tela
+    @Serializable data class FormPagamento(val id: Long?, val eventoId: Long?, val sugestao: Sugestao? = null) : Tela
     @Serializable data class FormDivida(val id: Long?, val eventoId: Long?) : Tela
     @Serializable data class FormEvento(val id: Long?) : Tela
     @Serializable data class Evento(val id: Long) : Tela
@@ -61,6 +61,9 @@ sealed interface Tela {
     /** Campo "Minha chave Pix". [voltarCobrando]: ao salvar, reabre o Cobrar desta pessoa. */
     @Serializable data class ChavePix(val voltarCobrando: Long? = null) : Tela
 }
+
+/** Pagamento já preenchido (dá para mudar antes de salvar): [de] pagou [centavos] para [para]. */
+@Serializable data class Sugestao(val de: Long, val para: Long, val centavos: Long)
 
 private val salvarPilha = listSaver<SnapshotStateList<Tela>, String>(
     save = { p -> p.map { Json.encodeToString(Tela.serializer(), it) } },
@@ -167,7 +170,7 @@ private fun Conteudo(
         is Tela.FormPessoa -> FormPessoa(d, nav, tela.id)
         is Tela.ChavePix -> TelaChavePix(d, nav, tela.voltarCobrando)
         is Tela.FormGasto -> FormGasto(d, nav, tela.id, tela.eventoId)
-        is Tela.FormPagamento -> FormPagamentoOuDivida(d, nav, tela.id, tela.eventoId, divida = false)
+        is Tela.FormPagamento -> FormPagamentoOuDivida(d, nav, tela.id, tela.eventoId, divida = false, tela.sugestao)
         is Tela.FormDivida -> FormPagamentoOuDivida(d, nav, tela.id, tela.eventoId, divida = true)
         is Tela.FormEvento -> FormEvento(d, nav, tela.id)
         is Tela.Evento -> TelaEvento(d, nav, tela.id)
