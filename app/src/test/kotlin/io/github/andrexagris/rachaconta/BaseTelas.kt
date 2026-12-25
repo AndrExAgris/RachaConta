@@ -48,7 +48,7 @@ abstract class BaseTelas {
 
     private fun limparInstancia() {
         val campo = Banco::class.java.getDeclaredField("instancia").apply { isAccessible = true }
-        (campo.get(null) as Banco?)?.close()
+        // Sem fechar: a tela do teste ainda pode estar lendo. Cada teste usa uma pasta de dados só dele.
         campo.set(null, null)
         RuntimeEnvironment.getApplication().deleteDatabase("rachaconta.db")
     }

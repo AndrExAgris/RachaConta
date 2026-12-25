@@ -99,3 +99,14 @@ object Selecao {
         )
     }
 }
+
+/** Busca do Histórico: o termo aparece no título ou no começo do nome (ou apelido) de alguém envolvido. */
+class BuscaHistorico(termo: String, pessoas: List<PessoaBusca>) {
+    private val t = Selecao.normalizar(termo)
+    private val quem: Set<Long> = if (t.isEmpty()) emptySet() else pessoas.filter { p ->
+        listOfNotNull(p.nome, p.apelido).any { n -> Selecao.normalizar(n).split(' ').any { it.startsWith(t) } }
+    }.map { it.id }.toSet()
+
+    fun combina(titulo: String, envolvidos: Collection<Long>): Boolean =
+        t.isEmpty() || Selecao.normalizar(titulo).contains(t) || envolvidos.any { it in quem }
+}
