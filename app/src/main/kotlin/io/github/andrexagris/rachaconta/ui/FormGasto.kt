@@ -72,7 +72,6 @@ fun FormGasto(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?) {
     }
     var dataHora by rememberSaveable { mutableStateOf(ol?.dataHora) }
     var eventoId by rememberSaveable { mutableStateOf(ol?.eventoId ?: eventoIdInicial) }
-    var escolherEvento by rememberSaveable { mutableStateOf(false) }
     var confirmarApagar by rememberSaveable { mutableStateOf(false) }
     val focoValor = remember { FocusRequester() }
 
@@ -88,6 +87,16 @@ fun FormGasto(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?) {
     }
 
     var salvo by remember { mutableStateOf(false) } // um segundo toque em Salvar não grava de novo
+    // Num lançamento avulso (não aberto de dentro de um evento), dá para levar para um rolê aberto.
+    val podeEscolherEvento = eventoIdInicial == null && ol?.eventoId == null && editavel && d.eventosAbertos.isNotEmpty()
+    fun escolherEvento(novo: Long?) {
+        eventoId = novo
+        // Dentro do evento só valem os participantes dele.
+        val parts = novo?.let { d.participantes[it].orEmpty() } ?: return
+        pagadores.keys.filter { it !in parts }.forEach { pagadores.remove(it) }
+        entre.keys.filter { it !in parts }.forEach { entre.remove(it) }
+    }
+
     fun salvar() {
         if (salvo) return
         // Lê tudo do estado atual (não de valores calculados numa composição anterior).
@@ -146,6 +155,7 @@ fun FormGasto(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?) {
 
             AnimatedVisibility(total > 0) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (podeEscolherEvento) EscolhaEvento(d, eventoId, ::escolherEvento)
                     if (evento != null && candidatos.isEmpty()) Nota("Este evento ainda não tem participantes. Adicione em Participantes, na tela do evento.", OdTema.cores.aviso.texto)
                     // 3. Quem pagou? Começa sem ninguém: em aberto = ainda não pago.
                     RotuloCampo(
@@ -206,24 +216,11 @@ fun FormGasto(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?) {
 
                     // 7. Data e hora.
                     CampoDataHora(dataHora, { dataHora = it })
-                    if (evento != null) LinhaValor("Evento", evento.nome, null, icone = OdIcones.Estrela,
-                        aoTocar = if (eventoIdInicial == null && editavel && ol?.eventoId == null) ({ escolherEvento = true }) else null)
-                    else if (d.eventosAbertos.isNotEmpty()) LinhaValor("Evento", "Nenhum: vai direto para a conta geral", null, icone = OdIcones.Estrela) { escolherEvento = true }
+                    if (evento != null && !podeEscolherEvento) LinhaValor("Evento", evento.nome, null, icone = OdIcones.Estrela)
                 }
             }
     }
 
-    if (escolherEvento) MenuFlutuante({ escolherEvento = false }, titulo = "Lançar em qual evento?") {
-        OdLinhaOpcao("Nenhum (conta geral)", eventoId == null, { eventoId = null; escolherEvento = false })
-        for (e in d.eventosAbertos) OdLinhaOpcao(e.nome, eventoId == e.id, {
-            eventoId = e.id
-            // Dentro do evento só valem os participantes dele.
-            val parts = d.participantes[e.id].orEmpty()
-            pagadores.keys.filter { it !in parts }.forEach { pagadores.remove(it) }
-            entre.keys.filter { it !in parts }.forEach { entre.remove(it) }
-            escolherEvento = false
-        })
-    }
     if (confirmarApagar && original != null) OdDialogo(
         "Apagar o gasto \"${original.l.titulo}\"?", "Os saldos são recalculados na hora. Dá para desfazer logo depois.",
         "Apagar", { confirmarApagar = false; apagarComDesfazer(nav, original) }, { confirmarApagar = false },

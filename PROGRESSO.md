@@ -22,6 +22,7 @@ Como retomar: ler esta tabela, `git log`, e seguir no próximo ciclo. Fotos de c
 | 12 | backup e configurações | Arquivo danificado ou de versão mais nova é recusado (antes entrava e o app não abria mais); importar tem Desfazer; mostra a data do último backup; sobrescrever um arquivo maior não deixa restos; teste da migração do banco |
 | 13 | lançar gasto (de novo) | Voltar com algo preenchido pergunta antes de descartar (em todos os formulários); valores muito altos com vários pagadores ou partes não estouram mais a conta |
 | 14 | telas pequenas e fonte grande | Nenhum texto cortado nem alvo menor que 48 dp em tela de 360 dp com fonte 1,3 (o botão mostrava "Cobrar R$" sem o valor); botões lado a lado se empilham; o R$ não se separa do número; teste que confere isso em todas as telas |
+| 15 | um rolê inteiro (revisão geral) | "Onde lançar?" logo depois do valor quando há evento aberto (antes ficava no fim do formulário, e o gasto do rolê ia para a conta geral sem perceber); teste que faz um rolê inteiro pela tela, do app vazio até cobrar |
 
 ## Decisões conservadoras (para o André rever)
 
@@ -31,4 +32,4 @@ Como retomar: ler esta tabela, `git log`, e seguir no próximo ciclo. Fotos de c
 
 ## Próxima área
 
-Ciclo 15: um rolê inteiro do começo ao fim e revisão geral.
+Nenhuma: os 15 ciclos terminaram. Falta só a versão 0.5.0.

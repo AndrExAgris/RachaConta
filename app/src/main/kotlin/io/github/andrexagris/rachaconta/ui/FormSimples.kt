@@ -56,7 +56,6 @@ fun FormPagamentoOuDivida(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?,
     var descricao by rememberSaveable { mutableStateOf(ol?.titulo?.takeIf { divida && it != "Dívida" } ?: "") }
     var dataHora by rememberSaveable { mutableStateOf(ol?.dataHora) }
     var eventoId by rememberSaveable { mutableStateOf(ol?.eventoId ?: eventoIdInicial) }
-    var escolherEvento by rememberSaveable { mutableStateOf(false) }
     var confirmarApagar by rememberSaveable { mutableStateOf(false) }
     val focoValor = remember { FocusRequester() }
     val foco = LocalFocusManager.current
@@ -70,6 +69,16 @@ fun FormPagamentoOuDivida(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?,
     val nomeTipo = if (divida) "dívida" else "pagamento"
 
     var salvo by remember { mutableStateOf(false) } // um segundo toque em Salvar não grava de novo
+    // Num lançamento avulso (não aberto de dentro de um evento), dá para levar para um rolê aberto.
+    val podeEscolherEvento = eventoIdInicial == null && ol?.eventoId == null && editavel && d.eventosAbertos.isNotEmpty()
+    fun escolherEvento(novo: Long?) {
+        eventoId = novo
+        // Dentro do evento só valem os participantes dele.
+        val parts = novo?.let { d.participantes[it].orEmpty() } ?: return
+        if (primeira !in parts) primeira = null
+        if (segunda !in parts) segunda = null
+    }
+
     fun salvar() {
         if (salvo) return
         val total = digitosParaCentavos(digitos)
@@ -129,6 +138,7 @@ fun FormPagamentoOuDivida(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?,
             }
             AnimatedVisibility(total > 0) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (podeEscolherEvento) EscolhaEvento(d, eventoId, ::escolherEvento)
                     RotuloCampo(if (divida) "Quem deve?" else "Quem pagou?")
                     SeletorPessoas(d, nav, candidatos.toSet(), setOfNotNull(primeira), evento?.id, aoTocar = { pid ->
                         primeira = if (pid == primeira) null else pid
@@ -141,20 +151,9 @@ fun FormPagamentoOuDivida(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?,
                         })
                     }
                     CampoDataHora(dataHora, { dataHora = it })
-                    if (evento != null) LinhaValor("Evento", evento.nome, null, icone = OdIcones.Estrela)
-                    else if (d.eventosAbertos.isNotEmpty()) LinhaValor("Evento", "Nenhum: vai direto para a conta geral", null, icone = OdIcones.Estrela) { escolherEvento = true }
+                    if (evento != null && !podeEscolherEvento) LinhaValor("Evento", evento.nome, null, icone = OdIcones.Estrela)
                 }
             }
-    }
-    if (escolherEvento) MenuFlutuante({ escolherEvento = false }, titulo = "Lançar em qual evento?") {
-        OdLinhaOpcao("Nenhum (conta geral)", eventoId == null, { eventoId = null; escolherEvento = false })
-        for (e in d.eventosAbertos) OdLinhaOpcao(e.nome, eventoId == e.id, {
-            eventoId = e.id
-            val parts = d.participantes[e.id].orEmpty()
-            if (primeira !in parts) primeira = null
-            if (segunda !in parts) segunda = null
-            escolherEvento = false
-        })
     }
     if (confirmarApagar && original != null) OdDialogo(
         "Apagar esta $nomeTipo?", "Os saldos são recalculados na hora. Dá para desfazer logo depois.",
@@ -169,5 +168,18 @@ fun comoFica(d: Dados, a: Long, b: Long, devia: Long, total: Long): String {
         resta == 0L -> "Fica tudo acertado entre os dois."
         resta > 0 -> "Ainda ficam faltando ${reais(resta)}."
         else -> "${d.quem(b, true)} passa a dever ${reais(resta)} a ${d.quem(a)}."
+    }
+}
+
+/**
+ * Onde lançar, quando há rolê aberto: conta geral ou um dos eventos. Fica logo depois do valor, porque muda quem aparece
+ * para escolher (e lançar no lugar errado passava despercebido no fim do formulário).
+ */
+@Composable
+fun EscolhaEvento(d: Dados, eventoId: Long?, aoEscolher: (Long?) -> Unit) {
+    RotuloCampo("Onde lançar?")
+    Chips {
+        Chip("Conta geral", eventoId == null, { aoEscolher(null) })
+        for (e in d.eventosAbertos) Chip(e.nome, eventoId == e.id, { aoEscolher(e.id) })
     }
 }
