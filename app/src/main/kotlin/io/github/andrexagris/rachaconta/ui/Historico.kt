@@ -51,7 +51,7 @@ fun TelaHistorico(d: Dados, nav: Nav) {
             }
             if (avulsos.isNotEmpty()) {
                 OdTituloSecao("Lançamentos avulsos")
-                OdPainel {
+                PainelLista {
                     for (l in avulsos) LinhaValor(l.titulo, d.resumo(l), reais(l.total), icone = iconeTipo(l.tipo), etiqueta = etiquetaPendente(l)) { nav.editar(d, l.id) }
                 }
             }

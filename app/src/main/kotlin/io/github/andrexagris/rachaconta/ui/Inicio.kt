@@ -1,5 +1,6 @@
 package io.github.andrexagris.rachaconta.ui
 
+import io.github.andrexagris.rachaconta.logica.SaldoPar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,7 +52,7 @@ fun TelaInicio(d: Dados, nav: Nav, barra: @Composable () -> Unit) {
         Box(Modifier.fillMaxSize()) {
             OdColuna(p) {
                 // 1. Topo: o que eu devo e o que me devem, só na conta geral.
-                OdPainel {
+                OdPainel(if (devo + meDevem > 0) Modifier.odClicavel({ nav.abrir(Tela.Pessoa(eu)) }, navega = true, rotulo = "Ver de onde vem") else Modifier) {
                     Row(Modifier.fillMaxWidth()) {
                         Column(Modifier.weight(1f)) {
                             Text("Você deve", style = OdTema.tipografia.uiPequeno, color = OdTema.cores.texto2)
@@ -62,8 +63,7 @@ fun TelaInicio(d: Dados, nav: Nav, barra: @Composable () -> Unit) {
                             ValorGrande(reais(meDevem), if (meDevem > 0) corReceber() else OdTema.cores.texto3)
                         }
                     }
-                    Spacer(Modifier.height(10.dp))
-                    BarraProporcao(devo, meDevem, corPagar(), corReceber())
+                    if (devo + meDevem > 0) BarraProporcao(devo, meDevem, corPagar(), corReceber())
                 }
 
                 // 2. Eventos abertos, fixados.
@@ -71,7 +71,7 @@ fun TelaInicio(d: Dados, nav: Nav, barra: @Composable () -> Unit) {
                     val pend = abertos.sumOf { d.pendenteEvento(it.id) }
                     Nota(
                         (if (abertos.size == 1) "1 evento aberto" else "${abertos.size} eventos abertos") +
-                            (if (pend > 0) " (${reais(pend)} pendentes)" else "") + ". Só entram na conta geral quando forem fechados.",
+                            (if (pend > 0) " (${reais(pend)} pendentes)" else "") + if (abertos.size == 1) ". Só entra na conta geral quando for fechado." else ". Só entram na conta geral quando forem fechados.",
                     )
                     for (e in abertos) CartaoEvento(d, e) { nav.abrir(Tela.Evento(e.id)) }
                 }
@@ -79,7 +79,7 @@ fun TelaInicio(d: Dados, nav: Nav, barra: @Composable () -> Unit) {
                 // Gastos avulsos em aberto (sem pagador ou sem divisão).
                 if (pendentesAvulsos.isNotEmpty()) {
                     OdTituloSecao("Em aberto")
-                    OdPainel {
+                    PainelLista {
                         for (l in pendentesAvulsos) LinhaValor(
                             l.titulo, d.resumo(l), reais(l.total), icone = iconeTipo(l.tipo), etiqueta = etiquetaPendente(l),
                         ) { nav.editar(d, l.id) }
@@ -96,13 +96,13 @@ fun TelaInicio(d: Dados, nav: Nav, barra: @Composable () -> Unit) {
                     meus.isEmpty() -> OdAjuda("Tudo acertado com você na conta geral. Toque em + para lançar um gasto.")
                     else -> {
                         OdTituloSecao("Saldos com você")
-                        OdPainel {
+                        PainelLista {
                             for (s in meus.sortedByDescending { it.centavos }) {
                                 val outro = if (s.devedor == eu) s.credor else s.devedor
                                 val meDeve = s.credor == eu
                                 LinhaValor(
                                     d.nome(outro),
-                                    if (meDeve) "te deve" else "você deve",
+                                    (if (meDeve) "te deve" else "você deve") + porQue(s),
                                     reais(s.centavos), if (meDeve) corReceber() else corPagar(),
                                 ) { nav.abrir(Tela.Pessoa(outro)) }
                             }
@@ -125,6 +125,12 @@ fun TelaInicio(d: Dados, nav: Nav, barra: @Composable () -> Unit) {
         }
     }
     if (menu) MenuNovo(nav, eventoId = null) { menu = false }
+}
+
+/** " · Uber de volta, Açaí e mais 2": os lançamentos que formam o saldo, do mais novo para o mais antigo. */
+fun porQue(s: SaldoPar): String {
+    val titulos = s.motivos.filter { it.centavos > 0 }.map { it.origem.titulo }.distinct()
+    return if (titulos.isEmpty()) "" else " · " + titulos.take(2).joinToString(", ") + if (titulos.size > 2) " e mais ${titulos.size - 2}" else ""
 }
 
 @Composable
@@ -151,7 +157,12 @@ fun CartaoEvento(d: Dados, e: EventoEnt, aoTocar: () -> Unit) {
         }
         Text(
             (if (e.fechado) "Fechado · " else "") + data(e.data) + (if (parts.isNotEmpty()) " · " + parts.joinToString(", ") else ""),
-            style = OdTema.tipografia.uiPequeno, color = c.texto2,
+            style = OdTema.tipografia.uiPequeno, color = c.texto2, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        )
+        val saldo = d.meuSaldoEvento(e.id)
+        if (!e.fechado && saldo != 0L) Text(
+            if (saldo > 0) "Você recebe ${reais(saldo)}" else "Você deve ${reais(saldo)}",
+            style = OdTema.tipografia.uiMedio, color = if (saldo > 0) corReceber() else corPagar(),
         )
         if (naoPagos.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
             Icon(OdIcones.Aviso, null, Modifier.size(16.dp), tint = c.aviso.texto)

@@ -121,7 +121,7 @@ fun TelaEvento(d: Dados, nav: Nav, id: Long) {
                 OdSegmentado(listOf("lancamentos" to "Lançamentos", "acerto" to "Acerto"), aba, { aba = it })
                 if (aba == "lancamentos") {
                     if (lancs.isEmpty()) OdVazio(OdIcones.Copiar, "Nenhum lançamento", "Toque em + para lançar o primeiro gasto do evento.")
-                    else OdPainel {
+                    else PainelLista {
                         for (l in lancs) LinhaValor(l.titulo, d.resumo(l), reais(l.total), icone = iconeTipo(l.tipo), etiqueta = etiquetaPendente(l)) { nav.editar(d, l.id) }
                     }
                 } else AbaAcertoEvento(d, nav, e)
@@ -133,7 +133,7 @@ fun TelaEvento(d: Dados, nav: Nav, id: Long) {
                     val linhas = d.linhas.filter { it.eventoId == id }
                     OdTituloSecao("Na conta geral")
                     if (linhas.isEmpty()) OdAjuda("Todo mundo acertou dentro do evento: nada foi para a conta geral.")
-                    else OdPainel { for (l in linhas) LinhaValor("${d.quem(l.devedor, true)} deve a ${d.quem(l.credor)}", e.nome, reais(l.centavos), corPagar()) }
+                    else PainelLista { for (l in linhas) LinhaValor("${d.quem(l.devedor, true)} deve a ${d.quem(l.credor)}", e.nome, reais(l.centavos), corPagar()) }
                     OdBotao("Reabrir evento", { dialogo = "reabrir" }, Modifier.fillMaxWidth(), tipo = OdTipoBotao.Contornado)
                 }
                 Spacer(Modifier.height(24.dp))

@@ -50,7 +50,7 @@ android {
         // Testes de tela sem emulador (Robolectric): precisam dos recursos do app.
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
-            it.maxHeapSize = "1g"
+            it.maxHeapSize = "768m"
             // -Pforks=2 roda duas classes de teste por vez (só com memória sobrando).
             it.maxParallelForks = (project.findProperty("forks") as String?)?.toInt() ?: 1
             // ./gradlew testDebugUnitTest --tests '*FotosTest' -Pfotos=/pasta grava uma imagem de cada tela.

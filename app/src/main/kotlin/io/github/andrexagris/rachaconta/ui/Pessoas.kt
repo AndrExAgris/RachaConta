@@ -69,13 +69,13 @@ fun TelaPessoas(d: Dados, nav: Nav, barra: @Composable () -> Unit) {
                 OdIcones.Usuarios, "Adicione um amigo para começar",
                 "Só o nome é obrigatório. Dá também para importar dos contatos.", acao = "Adicionar pessoa",
             ) { nav.abrir(Tela.FormPessoa(null)) }
-            OdPainel {
+            PainelLista {
                 for (pe in d.ativas) LinhaPessoa(d, pe) { nav.abrir(Tela.Pessoa(pe.id)) }
             }
             if (d.ativas.size > 1) OdBotao("Adicionar pessoa", { nav.abrir(Tela.FormPessoa(null)) }, icone = OdIcones.Somar, navega = true)
             if (arquivadas.isNotEmpty()) {
                 OdBotao(if (verArquivadas) "Esconder arquivadas" else "Arquivadas (${arquivadas.size})", { verArquivadas = !verArquivadas }, tipo = OdTipoBotao.Terciario)
-                if (verArquivadas) OdPainel { for (pe in arquivadas) LinhaPessoa(d, pe) { nav.abrir(Tela.Pessoa(pe.id)) } }
+                if (verArquivadas) PainelLista { for (pe in arquivadas) LinhaPessoa(d, pe) { nav.abrir(Tela.Pessoa(pe.id)) } }
             }
             Spacer(Modifier.height(16.dp))
         }
@@ -182,7 +182,7 @@ fun TelaPessoa(d: Dados, nav: Nav, id: Long) {
 /** Saldo de um par com os motivos: os lançamentos e eventos que o formam, com data e valor. */
 @Composable
 private fun PainelPar(d: Dados, s: SaldoPar, outro: String, cor: androidx.compose.ui.graphics.Color, nav: Nav) {
-    OdPainel {
+    PainelLista {
         LinhaValor(outro, "${d.quem(s.devedor, true)} deve a ${d.quem(s.credor)}", reais(s.centavos), cor)
         for (m in s.motivos) {
             val o = m.origem

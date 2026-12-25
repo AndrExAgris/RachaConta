@@ -1,5 +1,6 @@
 package io.github.andrexagris.rachaconta.ui
 
+import io.github.andrexagris.opendesign.OdPainel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -89,6 +90,15 @@ fun reais(centavos: Long): String = Valor.formatar(centavos)
 
 fun data(ms: Long): String = SimpleDateFormat("dd/MM/yyyy", BR).format(Date(ms))
 fun dataHora(ms: Long): String = SimpleDateFormat("dd/MM/yyyy 'às' HH:mm", BR).format(Date(ms))
+
+/** Data para listas: "hoje, 14:40", "ontem, 14:40" ou "09/12/2026" (a hora exata fica na tela do lançamento). */
+fun quando(ms: Long, agora: Long = System.currentTimeMillis()): String {
+    val zona = java.time.ZoneId.systemDefault()
+    val dia = java.time.Instant.ofEpochMilli(ms).atZone(zona).toLocalDate()
+    val hoje = java.time.Instant.ofEpochMilli(agora).atZone(zona).toLocalDate()
+    val hora = SimpleDateFormat("HH:mm", BR).format(Date(ms))
+    return when (dia) { hoje -> "hoje, $hora"; hoje.minusDays(1) -> "ontem, $hora"; else -> data(ms) }
+}
 
 /** Lê "1234" (só dígitos, centavos) como 1234 centavos. */
 fun digitosParaCentavos(d: String): Long = Valor.centavos(d)
@@ -215,6 +225,7 @@ fun Chip(texto: String, marcado: Boolean, aoTocar: () -> Unit, icone: ImageVecto
             selectedLabelColor = OdTema.cores.primaria.fundoTexto,
             selectedLeadingIconColor = OdTema.cores.primaria.fundoTexto,
         ),
+        border = FilterChipDefaults.filterChipBorder(true, marcado, borderColor = OdTema.cores.bordaControle),
     )
 }
 
@@ -265,15 +276,19 @@ fun LinhaValor(
     }
 }
 
-/** Descrição curta de um lançamento para listas: "Pago por B · dividido entre 6". */
+/** Painel com linhas uma embaixo da outra, sem folga extra: cada linha já tem a altura de um toque. */
+@Composable
+fun PainelLista(titulo: String? = null, linhas: @Composable () -> Unit) = OdPainel(titulo = titulo) { Column { linhas() } }
+
+/** Descrição curta de um lançamento para listas: "Bruno pagou · entre 6 · hoje, 14:40". */
 fun Dados.resumo(l: Lancamento): String {
-    val quando = dataHora(l.dataHora)
+    val quando = quando(l.dataHora)
     return when (l.tipo) {
         Tipo.PAGAMENTO -> "${quem(l.pagadores.keys.firstOrNull() ?: -1, true)} pagou para ${quem(l.participantes.keys.firstOrNull() ?: -1)} · $quando"
         Tipo.DIVIDA -> "${quem(l.participantes.keys.firstOrNull() ?: -1, true)} deve a ${quem(l.pagadores.keys.firstOrNull() ?: -1)} · $quando"
         Tipo.GASTO -> {
-            val quem = when (l.pagadores.size) { 0 -> null; 1 -> "Pago por ${nome(l.pagadores.keys.first())}"; else -> "Pago por ${l.pagadores.size} pessoas" }
-            val entre = if (l.participantes.isEmpty()) null else "dividido entre ${l.participantes.size}"
+            val quem = when (l.pagadores.size) { 0 -> null; 1 -> "${quem(l.pagadores.keys.first(), true)} pagou"; else -> "${l.pagadores.size} pessoas pagaram" }
+            val entre = if (l.participantes.isEmpty()) null else (if (quem == null) "Dividido entre " else "entre ") + l.participantes.size
             listOfNotNull(quem, entre, quando).joinToString(" · ")
         }
     }
