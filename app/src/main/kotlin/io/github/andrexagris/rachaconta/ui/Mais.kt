@@ -1,5 +1,6 @@
 package io.github.andrexagris.rachaconta.ui
 
+import io.github.andrexagris.rachaconta.dados.lerBackup
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.Text
@@ -36,12 +37,16 @@ fun TelaMais(d: Dados, prefs: OdPreferencias, aoMudarPrefs: (OdPreferencias) -> 
     val escopo = rememberCoroutineScope()
     var paraImportar by remember { mutableStateOf<Backup?>(null) }
 
+    val guarda = remember { contexto.getSharedPreferences("backup", android.content.Context.MODE_PRIVATE) }
+    var ultimo by remember { mutableStateOf(guarda.getLong("ultimo", 0L)) }
+
     val exportar = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         escopo.launch {
             try {
                 val texto = nav.vm.exportar()
-                withContext(Dispatchers.IO) { contexto.contentResolver.openOutputStream(uri)?.use { it.write(texto.toByteArray()) } ?: error("sem arquivo") }
+                withContext(Dispatchers.IO) { contexto.contentResolver.openOutputStream(uri, "wt")?.use { it.write(texto.toByteArray()) } ?: error("sem arquivo") }
+                ultimo = System.currentTimeMillis(); guarda.edit().putLong("ultimo", ultimo).apply()
                 nav.toasts.mostrar("Backup salvo.")
             } catch (e: Exception) {
                 nav.toasts.mostrar("Não deu para salvar o backup nesse lugar.", OdTipoToast.Erro)
@@ -53,7 +58,7 @@ fun TelaMais(d: Dados, prefs: OdPreferencias, aoMudarPrefs: (OdPreferencias) -> 
         escopo.launch {
             try {
                 val texto = withContext(Dispatchers.IO) { contexto.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } } ?: error("vazio")
-                paraImportar = nav.vm.lerBackup(texto)
+                paraImportar = withContext(Dispatchers.Default) { lerBackup(texto) }
             } catch (e: IllegalArgumentException) {
                 nav.toasts.mostrar(e.message ?: "Arquivo inválido.", OdTipoToast.Erro)
             } catch (e: Exception) {
@@ -69,7 +74,7 @@ fun TelaMais(d: Dados, prefs: OdPreferencias, aoMudarPrefs: (OdPreferencias) -> 
         OdGrupoConfig("Backup") {
             OdLinhaAcao("Exportar dados", {
                 exportar.launch("racha-conta-" + SimpleDateFormat("dd-MM-yyyy", Locale.forLanguageTag("pt-BR")).format(Date()) + ".json")
-            }, icone = OdIcones.Copiar, descricao = "Salva pessoas, eventos e lançamentos num arquivo JSON.")
+            }, icone = OdIcones.Copiar, descricao = "Salva tudo num arquivo, para guardar ou levar a outro celular. " + if (ultimo == 0L) "Nenhum backup feito ainda." else "Último: ${quando(ultimo)}.")
             OdLinhaAcao("Importar dados", { importar.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
                 icone = OdIcones.Refazer, descricao = "Substitui todos os dados pelos do arquivo.")
         }
@@ -83,12 +88,15 @@ fun TelaMais(d: Dados, prefs: OdPreferencias, aoMudarPrefs: (OdPreferencias) -> 
     paraImportar?.let { b ->
         OdDialogo(
             "Substituir todos os dados?",
-            "O arquivo tem ${plural(b.pessoas.size, "pessoa", "pessoas")}, ${plural(b.eventos.size, "evento", "eventos")} e ${plural(b.lancamentos.size, "lançamento", "lançamentos")}. Os dados atuais serão apagados. Exporte antes, se quiser guardá-los.",
+            "O arquivo tem ${plural(b.pessoas.size, "pessoa", "pessoas")}, ${plural(b.eventos.size, "evento", "eventos")} e ${plural(b.lancamentos.size, "lançamento", "lançamentos")}. Eles entram no lugar dos dados atuais (${plural(d.pessoas.size, "pessoa", "pessoas")} e ${plural(d.lancamentos.size, "lançamento", "lançamentos")}). Dá para desfazer logo depois.",
             "Substituir",
             {
                 paraImportar = null
                 escopo.launch {
-                    try { nav.vm.importar(b); nav.toasts.mostrar("Dados importados.") } catch (e: Exception) { nav.toasts.mostrar("O backup tem dados inconsistentes e não foi importado.", OdTipoToast.Erro) }
+                    try {
+                        val antes = nav.vm.importar(b)
+                        nav.toasts.mostrar("Dados importados.", acao = "Desfazer", aoAgir = { escopo.launch { nav.vm.importar(antes) } }, duracaoMs = 30_000)
+                    } catch (e: Exception) { nav.toasts.mostrar("O backup está danificado e não foi importado. Seus dados continuam como estavam.", OdTipoToast.Erro) }
                 }
             },
             { paraImportar = null }, destrutivo = true,

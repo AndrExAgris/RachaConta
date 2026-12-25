@@ -95,7 +95,12 @@ data class Backup(
     val pagadores: List<PagadorEnt>,
     val participacoes: List<ParticipacaoEnt>,
     val linhasEvento: List<LinhaEventoEnt>,
-)
+) {
+    companion object {
+        /** Versão do formato do arquivo: suba se um app antigo não puder ler o novo. */
+        const val VERSAO = 1
+    }
+}
 
 @Dao
 interface Dao_ {
@@ -185,6 +190,9 @@ interface Dao_ {
         salvarEvento(e); inserirParticipantes(participantes); salvarLancamentos(lancamentos)
         apagarLinhas(e.id); inserirLinhas(linhas)
     }
+
+    @Transaction
+    suspend fun trocarTudo(b: Backup): Backup { val antes = tudo(); restaurar(b); return antes }
 
     @Transaction
     suspend fun restaurar(b: Backup) {

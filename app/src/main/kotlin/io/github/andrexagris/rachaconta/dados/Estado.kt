@@ -171,17 +171,29 @@ class EstadoApp(app: Application) : AndroidViewModel(app) {
     // Backup
     suspend fun exportar(): String = json.encodeToString(Backup.serializer(), dao.tudo())
 
-    /** Lê o arquivo de backup; lança erro com mensagem em português se não for válido. */
-    fun lerBackup(texto: String): Backup {
-        val b = try { json.decodeFromString(Backup.serializer(), texto) } catch (e: Exception) {
-            throw IllegalArgumentException("Este arquivo não é um backup do Racha Conta.")
-        }
-        require(b.app == "RachaConta") { "Este arquivo não é um backup do Racha Conta." }
-        require(b.pessoas.count { it.eu } == 1) { "O backup está incompleto: falta a pessoa \"Eu\"." }
-        return b
-    }
+    /** Troca todos os dados pelos do backup, numa transação só. Devolve os dados de antes, para desfazer. */
+    suspend fun importar(b: Backup): Backup = dao.trocarTudo(b)
+}
 
-    suspend fun importar(b: Backup) = dao.restaurar(b)
+/** Lê e confere um arquivo de backup; lança erro com mensagem em português se não der para usar. */
+fun lerBackup(texto: String): Backup {
+    val b = try { json.decodeFromString(Backup.serializer(), texto.removePrefix("\uFEFF")) } catch (e: Exception) {
+        throw IllegalArgumentException("Este arquivo não é um backup do Racha Conta.")
+    }
+    require(b.app == "RachaConta") { "Este arquivo não é um backup do Racha Conta." }
+    require(b.versao <= Backup.VERSAO) { "Este backup é de uma versão mais nova do app. Atualize o Racha Conta e tente de novo." }
+    require(b.pessoas.count { it.eu } == 1) { "O backup está incompleto: falta a pessoa \"Eu\"." }
+    // Um dado que o app não entende passaria pela importação e o impediria de abrir depois: melhor recusar aqui.
+    val pessoas = b.pessoas.map { it.id }.toSet(); val eventos = b.eventos.map { it.id }.toSet(); val lancamentos = b.lancamentos.map { it.id }.toSet()
+    val inteiro = pessoas.size == b.pessoas.size && b.pessoas.distinctBy { it.nome }.size == b.pessoas.size && eventos.size == b.eventos.size &&
+        lancamentos.size == b.lancamentos.size &&
+        b.lancamentos.all { l -> Tipo.entries.any { it.name == l.tipo } && ModoDivisao.entries.any { it.name == l.modo } && l.total >= 0 && (l.eventoId == null || l.eventoId in eventos) } &&
+        b.pagadores.all { it.pessoaId in pessoas } && b.participacoes.all { it.pessoaId in pessoas } &&
+        b.participantesEvento.all { it.pessoaId in pessoas && it.eventoId in eventos } &&
+        b.linhasEvento.all { it.eventoId in eventos && it.devedor in pessoas && it.credor in pessoas }
+    require(inteiro) { "O backup está danificado e não foi importado. Seus dados continuam como estavam." }
+    // Sobras de lançamentos que não existem mais não mudam nada: ficam de fora.
+    return b.copy(pagadores = b.pagadores.filter { it.lancamentoId in lancamentos }, participacoes = b.participacoes.filter { it.lancamentoId in lancamentos })
 }
 
 /** Acerto de um conjunto de movimentos nos dois modos. */
