@@ -296,6 +296,7 @@ fun FormEvento(d: Dados, nav: Nav, id: Long?) {
     val escolhidos = rememberSaveable(saver = listSaver<MutableState<Set<Long>>, Long>({ it.value.toList() }, { mutableStateOf(it.toSet()) })) {
         mutableStateOf(d.participantes[id].orEmpty())
     }
+    var salvo by remember { mutableStateOf(false) } // um segundo toque em Salvar não grava de novo
     val candidatos = d.ativas.map { it.id }
     OdTelaApp(if (original == null) "Novo evento" else "Editar evento", aoVoltar = { nav.voltar() }, toasts = nav.toasts) { p ->
         OdColuna(p) {
@@ -315,6 +316,8 @@ fun FormEvento(d: Dados, nav: Nav, id: Long?) {
             }
             OdBotao("Salvar", {
                 if (nome.isBlank()) { nav.toasts.mostrar("Dê um nome ao evento.", OdTipoToast.Erro); return@OdBotao }
+                if (salvo) return@OdBotao
+                salvo = true
                 val ev = (original ?: EventoEnt(nome = "", data = 0)).copy(nome = nome.trim(), data = dataEv ?: System.currentTimeMillis())
                 if (original == null) nav.vm.salvarEvento(ev, escolhidos.value) { novo -> nav.trocar(Tela.Evento(novo)) }
                 else { nav.vm.salvarEvento(ev, emptySet()); nav.voltar() }

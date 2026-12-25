@@ -305,12 +305,15 @@ fun FormPessoa(d: Dados, nav: Nav, id: Long?) {
             nav.toasts.mostrar("Não deu para ler esse contato.", OdTipoToast.Erro)
         }
     }
+    var salvo by remember { mutableStateOf(false) } // um segundo toque em Salvar não grava de novo
     fun salvar() {
+        if (salvo) return
         val repetido = nome.isNotBlank() && (nav.vm.dados.value ?: d).pessoas.any { it.id != id && it.nome.trim().equals(nome.trim(), ignoreCase = true) }
         when {
             nome.isBlank() -> nav.toasts.mostrar("Digite o nome.", OdTipoToast.Erro)
             repetido -> nav.toasts.mostrar("Já existe alguém com esse nome. Use um sobrenome ou apelido no nome.", OdTipoToast.Erro)
             else -> {
+                salvo = true
                 val p = (original ?: PessoaEnt(nome = "")).copy(
                     nome = nome.trim(), apelido = apelido.trim().ifEmpty { null }, telefone = telefone.trim().ifEmpty { null },
                 )

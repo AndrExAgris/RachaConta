@@ -19,7 +19,10 @@ import io.github.andrexagris.rachaconta.logica.Tipo
 import io.github.andrexagris.rachaconta.logica.Transferencia
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -47,12 +50,18 @@ class Dados(
     val paresGeral: List<SaldoPar> by lazy { Saldos.pares(movGeral, ordem) }
     val liqGeral: Map<Long, Long> by lazy { Saldos.liquidos(movGeral) }
 
-    fun movEvento(id: Long) = Contas.doEvento(lancamentos, id, ordem)
+    private val doEvento: Map<Long?, List<Lancamento>> by lazy { lancamentos.groupBy { it.eventoId } }
+    private val movPorEvento = java.util.concurrent.ConcurrentHashMap<Long, List<Movimento>>()
+    fun movEvento(id: Long): List<Movimento> = movPorEvento.getOrPut(id) { Contas.doEvento(doEvento[id].orEmpty(), id, ordem) }
+
+    /** Faz de uma vez as contas que as telas principais usam. */
+    fun preparar() { paresGeral; liqGeral; recencia; paraBusca; eventosAbertos.forEach { movEvento(it.id) } }
+
     fun paresEvento(id: Long) = Saldos.pares(movEvento(id), ordem)
     fun liqEvento(id: Long) = Saldos.liquidos(movEvento(id))
-    fun lancamentosDoEvento(id: Long) = lancamentos.filter { it.eventoId == id }.sortedByDescending { it.dataHora }
-    fun pendentesDoEvento(id: Long) = Contas.pendentesDoEvento(lancamentos, id)
-    fun totalGastoEvento(id: Long) = lancamentos.filter { it.eventoId == id && it.tipo == Tipo.GASTO }.sumOf { it.total }
+    fun lancamentosDoEvento(id: Long) = doEvento[id].orEmpty().sortedByDescending { it.dataHora }
+    fun pendentesDoEvento(id: Long) = Contas.pendentesDoEvento(doEvento[id].orEmpty(), id)
+    fun totalGastoEvento(id: Long) = doEvento[id].orEmpty().filter { it.tipo == Tipo.GASTO }.sumOf { it.total }
     /** Quanto ainda falta acertar no evento: soma do que os devedores têm a pagar, mais os gastos ainda não pagos. */
     fun pendenteEvento(id: Long) = liqEvento(id).values.filter { it > 0 }.sum() + pendentesDoEvento(id).filter { it.semPagador }.sumOf { it.total }
 
@@ -69,6 +78,15 @@ class Dados(
             linhas.any { it.devedor == id || it.credor == id }
 }
 
+fun Backup.paraDados(): Dados {
+    val pagPor = pagadores.groupBy { it.lancamentoId }
+    val partPor = participacoes.groupBy { it.lancamentoId }
+    return Dados(
+        pessoas, eventos, participantesEvento.groupBy { it.eventoId }.mapValues { (_, v) -> v.map { it.pessoaId }.toSet() },
+        lancamentos.associate { it.id to LancamentoCompleto(it, pagPor[it.id].orEmpty(), partPor[it.id].orEmpty()) }, linhasEvento,
+    )
+}
+
 fun LancamentoCompleto.paraLogica() = Lancamento(
     id = l.id, tipo = Tipo.valueOf(l.tipo), titulo = l.titulo, total = l.total, dataHora = l.dataHora, eventoId = l.eventoId,
     modo = ModoDivisao.valueOf(l.modo),
@@ -81,19 +99,9 @@ private val json = Json { ignoreUnknownKeys = true; prettyPrint = true; encodeDe
 class EstadoApp(app: Application) : AndroidViewModel(app) {
     private val dao = Banco.de(app).dao()
 
-    val dados: StateFlow<Dados?> = combine(
-        dao.pessoas(), dao.eventos(), dao.participantes(), dao.lancamentos(),
-        combine(dao.pagadores(), dao.participacoes(), dao.linhas()) { a, b, c -> Triple(a, b, c) },
-    ) { pessoas, eventos, parts, lancs, (pags, partic, linhas) ->
-        val pagPor = pags.groupBy { it.lancamentoId }
-        val partPor = partic.groupBy { it.lancamentoId }
-        Dados(
-            pessoas, eventos,
-            parts.groupBy { it.eventoId }.mapValues { (_, v) -> v.map { it.pessoaId }.toSet() },
-            lancs.associate { it.id to LancamentoCompleto(it, pagPor[it.id].orEmpty(), partPor[it.id].orEmpty()) },
-            linhas,
-        )
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    /** Fotografia de todos os dados. Lida numa transação só e já com os saldos calculados, fora da linha da interface. */
+    val dados: StateFlow<Dados?> = Banco.de(app).mudancas().conflate().map { b -> b.paraDados().apply { preparar() } }
+        .flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     init {
         viewModelScope.launch { if (dao.contarEu() == 0) dao.salvarPessoa(PessoaEnt(nome = "Eu", eu = true)) }
@@ -102,7 +110,11 @@ class EstadoApp(app: Application) : AndroidViewModel(app) {
     private fun rodar(bloco: suspend () -> Unit) { viewModelScope.launch { bloco() } }
 
     // Pessoas
-    fun salvarPessoa(p: PessoaEnt, depois: (Long) -> Unit = {}) = rodar { depois(dao.salvarPessoa(p).let { if (p.id != 0L) p.id else it }) }
+    fun salvarPessoa(p: PessoaEnt, depois: (Long) -> Unit = {}) = rodar {
+        val salvo = dao.salvarPessoa(p)
+        // Nome que já existe não grava de novo (salvo = -1): usa a pessoa que já está lá.
+        depois(when { p.id != 0L -> p.id; salvo > 0 -> salvo; else -> dao.todasPessoas().first { it.nome == p.nome }.id })
+    }
     fun apagarPessoa(id: Long) = rodar { dao.apagarPessoa(id) }
 
     // Lançamentos
@@ -140,14 +152,7 @@ class EstadoApp(app: Application) : AndroidViewModel(app) {
     fun reabrirEvento(e: EventoEnt) = rodar { dao.reabrirEvento(e) }
 
     // Backup
-    suspend fun exportar(): String = json.encodeToString(
-        Backup.serializer(),
-        Backup(
-            pessoas = dao.todasPessoas(), eventos = dao.todosEventos(), participantesEvento = dao.todosParticipantes(),
-            lancamentos = dao.todosLancamentos(), pagadores = dao.todosPagadores(), participacoes = dao.todasParticipacoes(),
-            linhasEvento = dao.todasLinhas(),
-        ),
-    )
+    suspend fun exportar(): String = json.encodeToString(Backup.serializer(), dao.tudo())
 
     /** Lê o arquivo de backup; lança erro com mensagem em português se não for válido. */
     fun lerBackup(texto: String): Backup {

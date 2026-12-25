@@ -85,7 +85,9 @@ fun FormGasto(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?) {
         when (modo) { ModoDivisao.IGUAL -> 1L; ModoDivisao.VALORES -> digitosParaCentavos(v); ModoDivisao.PARTES -> v.toLongOrNull() ?: 0L }
     }
 
+    var salvo by remember { mutableStateOf(false) } // um segundo toque em Salvar não grava de novo
     fun salvar() {
+        if (salvo) return
         // Lê tudo do estado atual (não de valores calculados numa composição anterior).
         val total = digitosParaCentavos(digitos)
         val erro = when {
@@ -100,6 +102,7 @@ fun FormGasto(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?) {
             else -> null
         }
         if (erro != null) { nav.toasts.mostrar(erro, OdTipoToast.Erro); return }
+        salvo = true
         val pags = if (variosPagadores) pagadores.map { (p, v) -> PagadorEnt(0, p, digitosParaCentavos(v)) }
         else pagadores.keys.map { PagadorEnt(0, it, total) }
         val parts = valoresEntre().map { (p, v) -> ParticipacaoEnt(0, p, v) }

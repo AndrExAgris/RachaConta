@@ -16,6 +16,7 @@ import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -98,14 +99,6 @@ data class Backup(
 
 @Dao
 interface Dao_ {
-    @Query("SELECT * FROM pessoa") fun pessoas(): Flow<List<PessoaEnt>>
-    @Query("SELECT * FROM evento") fun eventos(): Flow<List<EventoEnt>>
-    @Query("SELECT * FROM participante_evento") fun participantes(): Flow<List<ParticipanteEventoEnt>>
-    @Query("SELECT * FROM lancamento") fun lancamentos(): Flow<List<LancamentoEnt>>
-    @Query("SELECT * FROM pagador") fun pagadores(): Flow<List<PagadorEnt>>
-    @Query("SELECT * FROM participacao") fun participacoes(): Flow<List<ParticipacaoEnt>>
-    @Query("SELECT * FROM linha_evento") fun linhas(): Flow<List<LinhaEventoEnt>>
-
     @Query("SELECT COUNT(*) FROM pessoa WHERE eu = 1") suspend fun contarEu(): Int
     @Query("SELECT * FROM pessoa") suspend fun todasPessoas(): List<PessoaEnt>
     @Query("SELECT * FROM evento") suspend fun todosEventos(): List<EventoEnt>
@@ -145,6 +138,13 @@ interface Dao_ {
     @Query("DELETE FROM pagador") suspend fun limparPagadores()
     @Query("DELETE FROM participacao") suspend fun limparParticipacoes()
     @Query("DELETE FROM linha_evento") suspend fun limparLinhas()
+
+    /** Todas as tabelas de uma vez, na mesma transação: nunca um lançamento sem os pagadores dele. */
+    @Transaction
+    suspend fun tudo() = Backup(
+        pessoas = todasPessoas(), eventos = todosEventos(), participantesEvento = todosParticipantes(), lancamentos = todosLancamentos(),
+        pagadores = todosPagadores(), participacoes = todasParticipacoes(), linhasEvento = todasLinhas(),
+    )
 
     /** Salva o lançamento com pagadores e participantes, trocando os antigos. Devolve o id. */
     @Transaction
@@ -194,6 +194,11 @@ val MIGRACAO_1_2 = object : Migration(1, 2) {
 )
 abstract class Banco : RoomDatabase() {
     abstract fun dao(): Dao_
+
+    /** Os dados inteiros, de novo a cada mudança em qualquer tabela. */
+    fun mudancas(): Flow<Backup> = invalidationTracker.createFlow(
+        "pessoa", "evento", "participante_evento", "lancamento", "pagador", "participacao", "linha_evento",
+    ).map { dao().tudo() }
 
     companion object {
         @Volatile private var instancia: Banco? = null

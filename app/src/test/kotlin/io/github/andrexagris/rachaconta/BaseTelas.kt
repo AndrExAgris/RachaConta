@@ -49,6 +49,7 @@ abstract class BaseTelas {
         val campo = Banco::class.java.getDeclaredField("instancia").apply { isAccessible = true }
         (campo.get(null) as Banco?)?.close()
         campo.set(null, null)
+        RuntimeEnvironment.getApplication().deleteDatabase("rachaconta.db")
     }
 
     @Before fun bancoNovo() = limparInstancia()

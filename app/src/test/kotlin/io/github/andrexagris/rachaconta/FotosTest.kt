@@ -4,7 +4,7 @@ import org.junit.Test
 
 /** Uma imagem de cada tela: ./gradlew testDebugUnitTest --tests '*FotosTest' -Pfotos=/pasta */
 class FotosTest : BaseTelas() {
-    @Test fun inicioVazio() { abrir(); foto("inicio-vazio"); tocar("Pessoas"); foto("pessoas-vazio") }
+    @Test fun inicioVazio() { abrir(); esperar { existe("Adicione um amigo para começar") }; foto("inicio-vazio"); tocar("Pessoas"); foto("pessoas-vazio") }
     @Test fun inicio() { abrir(Exemplo.cheio); foto("inicio"); tocar("Novo lançamento"); foto("menu-novo") }
 
     @Test fun gasto() {

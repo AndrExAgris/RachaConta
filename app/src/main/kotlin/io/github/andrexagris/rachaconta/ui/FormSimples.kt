@@ -63,7 +63,9 @@ fun FormPagamentoOuDivida(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?,
     val candidatos = Candidatos.paraLancamento(d.ativas.map { it.id }, noEvento, listOfNotNull(primeira, segunda).toSet(), d.euId, d.ordem)
     val nomeTipo = if (divida) "dívida" else "pagamento"
 
+    var salvo by remember { mutableStateOf(false) } // um segundo toque em Salvar não grava de novo
     fun salvar() {
+        if (salvo) return
         val total = digitosParaCentavos(digitos)
         val erro = when {
             total <= 0 -> "Digite o valor."
@@ -73,6 +75,7 @@ fun FormPagamentoOuDivida(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?,
             else -> null
         }
         if (erro != null) { nav.toasts.mostrar(erro, OdTipoToast.Erro); return }
+        salvo = true
         val a = primeira!!; val b = segunda!!
         val (pag, part) = if (divida) b to a else a to b
         nav.vm.salvarLancamento(

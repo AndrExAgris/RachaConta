@@ -9,6 +9,7 @@ Como retomar: ler esta tabela, `git log`, e seguir no próximo ciclo. Fotos de c
 |---|---|---|
 | base | testes | Testes de tela com Robolectric e Roborazzi: abrem o app inteiro com o banco de verdade |
 | 1 | início e navegação | Formulário e telas abertas sobrevivem a girar a tela e a o sistema encerrar o app; voltar mantém rolagem, aba e filtros; transição curta entre telas; evento novo não volta mais sozinho ao início |
+| 2 | dados e fluidez | Banco lido numa transação só e saldos calculados fora da linha da interface (3.000 lançamentos: 300 ms que travavam a tela); gasto pago não pisca mais como não pago; dois toques em Salvar gravam um só |
 
 ## Decisões conservadoras (para o André rever)
 
@@ -18,4 +19,4 @@ Como retomar: ler esta tabela, `git log`, e seguir no próximo ciclo. Fotos de c
 
 ## Próxima área
 
-Ciclo 2: dados e fluidez (fotografia única do banco, cálculo fora da linha da interface, salvar em dobro).
+Ciclo 3: lançar gasto (Salvar sempre à vista, busca de pessoas mais enxuta).

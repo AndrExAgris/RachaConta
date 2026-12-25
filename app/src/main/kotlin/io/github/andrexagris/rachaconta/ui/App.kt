@@ -9,6 +9,8 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
@@ -130,7 +132,13 @@ fun App(prefs: OdPreferencias, aoMudarPrefs: (OdPreferencias) -> Unit) {
                     (fadeIn(tween(ms)) + slideInHorizontally(tween(ms)) { lado * it / 12 }) togetherWith
                         (fadeOut(tween(ms / 2)) + slideOutHorizontally(tween(ms)) { -lado * it / 12 })
                 },
-            ) { f -> guardado.SaveableStateProvider(f.chave) { Conteudo(prefs, aoMudarPrefs, d, f.tela, f.aba, { aba = it }, nav) } }
+            ) { f ->
+                Box(Modifier.fillMaxSize()) {
+                    guardado.SaveableStateProvider(f.chave) { Conteudo(prefs, aoMudarPrefs, d, f.tela, f.aba, { aba = it }, nav) }
+                    // A tela que está saindo não recebe mais toques (um segundo toque em Salvar gravaria em dobro).
+                    if (f.chave != frente.chave) Box(Modifier.matchParentSize().clickable(remember { MutableInteractionSource() }, indication = null) {})
+                }
+            }
         }
     }
 }
