@@ -109,6 +109,7 @@ fun FormPagamentoOuDivida(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?,
         when { ol != null -> "Editar $nomeTipo"; divida -> "Nova dívida"; else -> "Novo pagamento" }, nav, if (editavel) ({ salvar() }) else null, habilitado = total > 0,
         resumo = if (total <= 0 || a == null || b == null) null
         else if (divida) "${d.quem(a, true)} deve ${reais(total)} a ${d.quem(b)}." else "${d.quem(a, true)} pagou ${reais(total)} para ${d.quem(b)}. " + comoFica(d, a, b, Saldos.entre(movs, a, b), total),
+        preenchido = listOf(descricao, digitos, primeira, segunda, dataHora, eventoId),
         acoes = { if (ol != null && editavel) OdBotaoIcone(OdIcones.Lixeira, "Apagar $nomeTipo", { confirmarApagar = true }) },
     ) {
             if (!editavel) Nota("Este lançamento é de um evento fechado. Reabra o evento para editar.", OdTema.cores.aviso.texto)

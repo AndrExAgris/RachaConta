@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasClickAction
@@ -102,12 +103,34 @@ abstract class BaseTelas {
     }
 
     private val campoDeValor = SemanticsMatcher("campo de valor") {
-            SemanticsActions.SetText in it.config && it.config.getOrElse(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription) { emptyList() }.any { d -> d.startsWith("Valor") }
+            SemanticsActions.SetText in it.config && it.config.getOrElse(SemanticsProperties.ContentDescription) { emptyList() }.any { d -> d.startsWith("Valor") }
         }
 
     /** O campo de valor em dinheiro; [indice] quando há vários na tela. */
     fun digitarValor(digitos: String, indice: Int = 0) { tela.onAllNodes(campoDeValor)[indice].performTextInput(digitos); tela.waitForIdle() }
     fun trocarValor(digitos: String) { tela.onAllNodes(campoDeValor)[0].performTextReplacement(digitos); tela.waitForIdle() }
+
+    /** Textos cortados e alvos de toque menores que 48 dp na tela como está agora. */
+    fun problemasDeLayout(): List<String> {
+        val d = tela.density.density; val r = mutableListOf<String>()
+        fun nome(n: androidx.compose.ui.semantics.SemanticsNode) = (n.config.getOrElse(SemanticsProperties.ContentDescription) { emptyList() } + n.config.getOrElse(SemanticsProperties.Text) { emptyList() }.map { it.text }).joinToString("/").take(40)
+        tela.waitForIdle()
+        val textos = tela.onAllNodes(SemanticsMatcher("texto") { SemanticsActions.GetTextLayoutResult in it.config && SemanticsActions.SetText !in it.config }, useUnmergedTree = true).fetchSemanticsNodes(false)
+        val alvos = tela.onAllNodes(hasClickAction() and !hasSetTextAction()).fetchSemanticsNodes(false)
+        tela.runOnUiThread {
+            for (n in textos) {
+                val l = mutableListOf<androidx.compose.ui.text.TextLayoutResult>(); n.config[SemanticsActions.GetTextLayoutResult].action?.invoke(l)
+                val t = l.firstOrNull() ?: continue; val p = t.multiParagraph
+                if (p.didExceedMaxLines || (0 until p.lineCount).any { t.isLineEllipsized(it) || p.getLineRight(it) - p.getLineLeft(it) > t.size.width + 2 }) r += "texto cortado: ${nome(n)}"
+            }
+            val h = tela.activity.window.decorView.height
+            for (n in alvos) {
+                val b = n.touchBoundsInRoot
+                if (b.top > 80 * d && b.bottom < h - 90 * d && (b.width / d < 47f || b.height / d < 47f)) r += "alvo ${(b.width / d).toInt()}x${(b.height / d).toInt()}: ${nome(n)}"
+            }
+        }
+        return r.distinct()
+    }
 
     /** Grava a tela em -Pfotos=<pasta>; sem a opção, só confere que a tela desenha. */
     @OptIn(ExperimentalRoborazziApi::class)

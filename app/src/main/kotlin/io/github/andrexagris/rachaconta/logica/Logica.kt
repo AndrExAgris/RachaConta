@@ -65,6 +65,10 @@ class Ordem(private val nomes: Map<Long, String>) : Comparator<Long> {
 }
 
 object Divisao {
+    /** [a] × [b] ÷ [c], arredondado para baixo, sem estourar o Long quando os valores são muito altos. */
+    private fun proporcao(a: Long, b: Long, c: Long): Long =
+        if (a == 0L || b <= Long.MAX_VALUE / a) a * b / c else (a.toBigInteger() * b.toBigInteger() / c.toBigInteger()).toLong()
+
     /**
      * Parte de cada participante no total. Quando não fecha nos centavos, o que sobra vai todo para a primeira pessoa
      * da divisão em ordem alfabética (no modo Partes, a primeira com peso). No modo Valores, devolve os valores como estão.
@@ -82,7 +86,7 @@ object Divisao {
             ModoDivisao.PARTES -> {
                 val soma = ids.sumOf { participantes.getValue(it).coerceAtLeast(0) }
                 if (soma == 0L) return ids.associateWith { 0L }
-                val r = ids.associateWith { total * participantes.getValue(it).coerceAtLeast(0) / soma }.toMutableMap()
+                val r = ids.associateWith { proporcao(total, participantes.getValue(it).coerceAtLeast(0), soma) }.toMutableMap()
                 val resto = total - r.values.sum()
                 val primeiro = ids.first { participantes.getValue(it) > 0 }
                 r[primeiro] = r.getValue(primeiro) + resto
@@ -111,7 +115,7 @@ object Divisao {
             else -> {
                 val soma = ids.sumOf { participantes.getValue(it).coerceAtLeast(0) }
                 if (soma == 0L) null
-                else if (ids.sumOf { total * participantes.getValue(it).coerceAtLeast(0) / soma } != total) ids.first { participantes.getValue(it) > 0 }
+                else if (ids.sumOf { proporcao(total, participantes.getValue(it).coerceAtLeast(0), soma) } != total) ids.first { participantes.getValue(it) > 0 }
                 else null
             }
         }
@@ -134,7 +138,7 @@ object Divisao {
         // pagador recebe exatamente o que pagou.
         val participantes = partes.keys.sortedWith(ordem)
         val m = mutableMapOf<Pair<Long, Long>, Long>()
-        for (p in participantes) for (q in pagadores) m[p to q] = partes.getValue(p) * l.pagadores.getValue(q) / totalPago
+        for (p in participantes) for (q in pagadores) m[p to q] = proporcao(partes.getValue(p), l.pagadores.getValue(q), totalPago)
         val faltaLinha = participantes.associateWith { p -> partes.getValue(p) - pagadores.sumOf { m.getValue(p to it) } }.toMutableMap()
         val faltaColuna = pagadores.associateWith { q -> l.pagadores.getValue(q) - participantes.sumOf { m.getValue(it to q) } }.toMutableMap()
         var i = 0; var j = 0

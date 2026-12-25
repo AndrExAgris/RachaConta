@@ -37,6 +37,8 @@ class NavegacaoTest : BaseTelas() {
 
     @Test fun formularioFechadoNaoVoltaPreenchido() {
         abrir(Exemplo.cheio); tocar("Novo lançamento"); tocar("Gasto"); digitar("Título", "Errado"); tocar("Voltar")
+        esperar { existe("Descartar o que foi preenchido?") }; foto("descartar"); tocar("Continuar preenchendo"); esperar { contar("Errado") > 0 }
+        tela.runOnUiThread { tela.activity.onBackPressedDispatcher.onBackPressed() }; tocar("Descartar"); esperar { existe("Racha Conta") }
         tocar("Novo lançamento"); tocar("Gasto"); esperar { existe("Novo gasto") }
         assertEquals(0, contar("Errado"))
     }

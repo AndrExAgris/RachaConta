@@ -396,7 +396,7 @@ fun FormEvento(d: Dados, nav: Nav, id: Long?) {
         if (original == null) nav.vm.salvarEvento(ev, escolhidos.value) { novo -> nav.trocar(Tela.Evento(novo)) }
         else { nav.vm.salvarEvento(ev, emptySet()); nav.voltar() }
     }
-    TelaFormulario(if (original == null) "Novo evento" else "Editar evento", nav, { salvar() }, habilitado = nome.isNotBlank()) {
+    TelaFormulario(if (original == null) "Novo evento" else "Editar evento", nav, { salvar() }, habilitado = nome.isNotBlank(), preenchido = listOf(nome, dataEv, escolhidos.value.sorted())) {
         CampoTexto(nome, { nome = it }, "Nome do evento", dica = "Ex.: Rolê do shopping", focar = original == null, aoEnter = { foco.clearFocus() })
         if (original == null) {
             RotuloCampo("Quem vai?", if (escolhidos.value.isEmpty()) "Ninguém ainda" else plural(escolhidos.value.size, "pessoa", "pessoas"))

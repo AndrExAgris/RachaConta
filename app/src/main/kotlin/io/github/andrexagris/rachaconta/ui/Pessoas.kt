@@ -358,7 +358,7 @@ fun FormPessoa(d: Dados, nav: Nav, id: Long?) {
             }
         }
     }
-    TelaFormulario(if (original == null) "Adicionar pessoa" else "Editar ${original.nome}", nav, { salvar() }, habilitado = nome.isNotBlank() && !repetido) {
+    TelaFormulario(if (original == null) "Adicionar pessoa" else "Editar ${original.nome}", nav, { salvar() }, habilitado = nome.isNotBlank() && !repetido, preenchido = listOf(nome, apelido, telefone)) {
         CampoTexto(nome, { nome = it }, "Nome", erro = if (repetido) "Já existe alguém com esse nome" else null, focar = original == null, foco = focoNome, aoEnter = { focoApelido.requestFocus() })
         if (original == null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OdBotao("Importar contato", {

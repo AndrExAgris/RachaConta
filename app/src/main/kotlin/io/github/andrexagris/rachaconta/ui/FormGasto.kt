@@ -130,6 +130,7 @@ fun FormGasto(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?) {
     TelaFormulario(
         if (ol == null) "Novo gasto" else "Editar gasto", nav, if (editavel) ({ salvar() }) else null, habilitado = total > 0,
         resumo = if (total > 0) resumoGasto(d, total, modo, pagadores.keys, entre.size) else null,
+        preenchido = listOf(titulo, digitos, pagadores.toSortedMap(), entre.toSortedMap(), modo, dataHora, eventoId),
         acoes = { if (ol != null && editavel) OdBotaoIcone(OdIcones.Lixeira, "Apagar gasto", { confirmarApagar = true }) },
     ) {
             if (!editavel) Nota("Este gasto é de um evento fechado. Reabra o evento para editar.", OdTema.cores.aviso.texto)

@@ -86,6 +86,14 @@ class LogicaTest {
         }
     }
 
+    @Test fun valoresMuitoAltosNaoEstouram() {
+        val max = 99_999_999_999L // o maior valor que o campo aceita
+        val l = gasto("Casa", max, mapOf(A to max - 7, B to 7), listOf(A, B, C), modo = ModoDivisao.PARTES, valores = mapOf(A to 1L, B to 999L, C to 7L))
+        val partes = Divisao.partes(max, l.modo, l.participantes, ordem); assertEquals(max, partes.values.sum())
+        val liq = Saldos.liquidos(Divisao.movimentos(l, ordem)); assertEquals(0L, liq.values.sum())
+        for (p in listOf(A, B, C)) assertEquals((l.pagadores[p] ?: 0L) - partes.getValue(p), liq[p] ?: 0L)
+    }
+
     @Test fun variosPagadoresNaProporcao() {
         // 90 pago por A (60) e B (30), dividido igual entre A, B e C: cada um 30.
         val l = gasto("Pizza", 9000, mapOf(A to 6000, B to 3000), listOf(A, B, C))
