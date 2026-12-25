@@ -1,5 +1,9 @@
 package io.github.andrexagris.rachaconta.ui
 
+import androidx.compose.ui.focus.FocusRequester
+import io.github.andrexagris.rachaconta.logica.Selecao
+import io.github.andrexagris.rachaconta.logica.Saldos
+import io.github.andrexagris.opendesign.OdMovimento
 import androidx.compose.runtime.saveable.rememberSaveable
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -59,6 +63,7 @@ import io.github.andrexagris.rachaconta.logica.SaldoPar
 @Composable
 fun TelaPessoas(d: Dados, nav: Nav, barra: @Composable () -> Unit) {
     var verArquivadas by rememberSaveable { mutableStateOf(false) }
+    var termo by rememberSaveable { mutableStateOf("") }
     val arquivadas = d.pessoas.filter { it.arquivada }.sortedWith { a, b -> d.ordem.compare(a.id, b.id) }
     OdTelaApp(
         "Pessoas", toasts = nav.toasts, barraInferior = barra,
@@ -69,8 +74,12 @@ fun TelaPessoas(d: Dados, nav: Nav, barra: @Composable () -> Unit) {
                 OdIcones.Usuarios, "Adicione um amigo para começar",
                 "Só o nome é obrigatório. Dá também para importar dos contatos.", acao = "Adicionar pessoa",
             ) { nav.abrir(Tela.FormPessoa(null)) }
-            PainelLista {
-                for (pe in d.ativas) LinhaPessoa(d, pe) { nav.abrir(Tela.Pessoa(pe.id)) }
+            // Com muita gente, a busca evita rolar a lista (sem acento, por nome ou apelido).
+            if (d.ativas.size > 8) CampoTexto(termo, { termo = it }, "Buscar pessoa", dica = "Nome ou apelido")
+            val lista = if (termo.isBlank()) d.ativas else Selecao.buscar(termo, d.paraBusca, d.ativas.map { it.id }.toSet(), d.ordem, limite = 50).achados.mapNotNull { d.porId[it] }
+            if (lista.isEmpty()) Nota("Ninguém com esse nome.")
+            else PainelLista {
+                for (pe in lista) LinhaPessoa(d, pe) { nav.abrir(Tela.Pessoa(pe.id)) }
             }
             if (d.ativas.size > 1) OdBotao("Adicionar pessoa", { nav.abrir(Tela.FormPessoa(null)) }, icone = OdIcones.Somar, navega = true)
             if (arquivadas.isNotEmpty()) {
@@ -85,9 +94,11 @@ fun TelaPessoas(d: Dados, nav: Nav, barra: @Composable () -> Unit) {
 @Composable
 private fun LinhaPessoa(d: Dados, pe: PessoaEnt, aoTocar: () -> Unit) {
     val s = d.liqGeral[pe.id] ?: 0L
+    val par = if (pe.eu) 0L else Saldos.entre(d.movGeral, pe.id, d.euId)
+    val comigo = when { par > 0 -> " · te deve ${reais(par)}"; par < 0 -> " · você deve ${reais(par)}"; else -> "" }
     LinhaValor(
         pe.nome + (if (pe.eu) " (você)" else ""),
-        when { s > 0 -> "tem a receber"; s < 0 -> "tem a pagar"; else -> "sem saldo na conta geral" } + (pe.apelido?.let { " · $it" } ?: ""),
+        when { s > 0 -> "tem a receber"; s < 0 -> "tem a pagar"; else -> "sem saldo" } + comigo + (pe.apelido?.let { " · $it" } ?: ""),
         if (s != 0L) reais(s) else null, if (s > 0) corReceber() else corPagar(), aoTocar = aoTocar,
     )
 }
@@ -96,8 +107,9 @@ private fun LinhaPessoa(d: Dados, pe: PessoaEnt, aoTocar: () -> Unit) {
 fun TelaPessoa(d: Dados, nav: Nav, id: Long) {
     val pe = d.porId[id] ?: run { SairDaTela(nav, Tela.Pessoa(id)); return }
     val contexto = LocalContext.current
-    val deve = d.paresGeral.filter { it.devedor == id }
-    val devem = d.paresGeral.filter { it.credor == id }
+    // O saldo comigo vem primeiro.
+    val deve = d.paresGeral.filter { it.devedor == id }.sortedByDescending { it.credor == d.euId }
+    val devem = d.paresGeral.filter { it.credor == id }.sortedByDescending { it.devedor == d.euId }
     val saldo = d.liqGeral[id] ?: 0L
     var dialogo by remember { mutableStateOf<String?>(null) }
     var cobrar by rememberSaveable { mutableStateOf(false) }
@@ -112,9 +124,9 @@ fun TelaPessoa(d: Dados, nav: Nav, id: Long) {
             if (pe.apelido != null || pe.telefone != null) Nota(listOfNotNull(pe.apelido, pe.telefone).joinToString(" · "))
             if (pe.arquivada) Nota("Pessoa arquivada: não aparece para novos lançamentos.", OdTema.cores.aviso.texto)
             OdPainel {
-                Text(if (pe.eu) "Seu saldo na conta geral" else "Saldo na conta geral", style = OdTema.tipografia.uiPequeno, color = OdTema.cores.texto2)
+                Text(if (pe.eu) "Seu saldo na conta geral" else "Somando todo mundo, na conta geral", style = OdTema.tipografia.uiPequeno, color = OdTema.cores.texto2)
                 ValorGrande(
-                    when { saldo > 0 -> "Recebe ${reais(saldo)}"; saldo < 0 -> "Paga ${reais(saldo)}"; else -> "Tudo acertado" },
+                    when { saldo > 0 -> "Recebe ${reais(saldo)}"; saldo < 0 -> "Deve ${reais(saldo)}"; else -> "Tudo acertado" },
                     when { saldo > 0 -> corReceber(); saldo < 0 -> corPagar(); else -> OdTema.cores.texto2 },
                 )
             }
@@ -130,11 +142,11 @@ fun TelaPessoa(d: Dados, nav: Nav, id: Long) {
             if (deve.isEmpty() && devem.isEmpty()) OdAjuda("Nenhum saldo com ninguém na conta geral. Eventos abertos só entram aqui quando forem fechados.")
             if (deve.isNotEmpty()) {
                 OdTituloSecao(if (pe.eu) "Você deve" else "${pe.nome} deve")
-                for (s in deve) PainelPar(d, s, d.nome(s.credor), corPagar(), nav)
+                for (s in deve) PainelPar(d, s, corPagar(), nav)
             }
             if (devem.isNotEmpty()) {
                 OdTituloSecao(if (pe.eu) "Devem a você" else "Devem a ${pe.nome}")
-                for (s in devem) PainelPar(d, s, d.nome(s.devedor), corReceber(), nav)
+                for (s in devem) PainelPar(d, s, corReceber(), nav)
             }
             if (pe.eu) {
                 OdTituloSecao("Cobranças")
@@ -142,15 +154,17 @@ fun TelaPessoa(d: Dados, nav: Nav, id: Long) {
             }
             if (!pe.eu) {
                 OdTituloSecao("Pessoa")
-                if (pe.arquivada) OdBotao("Desarquivar", { nav.vm.salvarPessoa(pe.copy(arquivada = false)); nav.toasts.mostrar("${pe.nome} voltou para a lista.") })
-                else OdBotao("Arquivar", { dialogo = "arquivar" }, tipo = OdTipoBotao.Contornado)
-                OdBotao("Apagar", {
-                    dialogo = when {
-                        saldo != 0L || deve.isNotEmpty() || devem.isNotEmpty() -> "naoApaga"
-                        d.temHistorico(id) -> "historico"
-                        else -> "apagar"
-                    }
-                }, tipo = OdTipoBotao.Destrutivo)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (pe.arquivada) OdBotao("Desarquivar", { nav.vm.salvarPessoa(pe.copy(arquivada = false)); nav.toasts.mostrar("${pe.nome} voltou para a lista.") }, Modifier.weight(1f))
+                    else OdBotao("Arquivar", { dialogo = "arquivar" }, Modifier.weight(1f), tipo = OdTipoBotao.Contornado)
+                    OdBotao("Apagar", {
+                        dialogo = when {
+                            saldo != 0L || deve.isNotEmpty() || devem.isNotEmpty() -> "naoApaga"
+                            d.temHistorico(id) -> "historico"
+                            else -> "apagar"
+                        }
+                    }, Modifier.weight(1f), tipo = OdTipoBotao.Destrutivo)
+                }
             }
             Spacer(Modifier.height(24.dp))
         }
@@ -158,7 +172,12 @@ fun TelaPessoa(d: Dados, nav: Nav, id: Long) {
     when (dialogo) {
         "arquivar" -> OdDialogo(
             "Arquivar ${pe.nome}?", "Some das listas e dos formulários, mas os saldos e o histórico continuam. Dá para desarquivar depois.",
-            "Arquivar", { nav.vm.salvarPessoa(pe.copy(arquivada = true)); dialogo = null; nav.voltar(); nav.toasts.mostrar("${pe.nome} arquivada.") }, { dialogo = null },
+            "Arquivar",
+            {
+                dialogo = null; nav.vm.salvarPessoa(pe.copy(arquivada = true)); nav.voltarDe(Tela.Pessoa(id))
+                nav.toasts.mostrar("${pe.nome} foi para as arquivadas.", acao = "Desfazer", aoAgir = { nav.vm.salvarPessoa(pe) }, duracaoMs = OdMovimento.duracaoToastComAcao.toLong())
+            },
+            { dialogo = null },
         )
         "naoApaga" -> OdDialogo(
             "${pe.nome} ainda tem saldo", "Uma pessoa com saldo diferente de zero não pode ser apagada, só arquivada.",
@@ -169,9 +188,13 @@ fun TelaPessoa(d: Dados, nav: Nav, id: Long) {
             "Arquivar", { dialogo = "arquivar" }, { dialogo = null },
         )
         "apagar" -> OdDialogo(
-            "Apagar ${pe.nome}?", "Ela não tem saldo nem lançamentos. Isso não se desfaz.",
-            "Apagar", { nav.vm.apagarPessoa(id); dialogo = null; nav.voltar(); nav.toasts.mostrar("${pe.nome} apagada.") }, { dialogo = null },
-            destrutivo = true,
+            "Apagar ${pe.nome}?", "Não tem saldo nem lançamentos. Dá para desfazer logo depois.",
+            "Apagar",
+            {
+                dialogo = null; nav.vm.apagarPessoa(id); nav.voltarDe(Tela.Pessoa(id))
+                nav.toasts.mostrar("${pe.nome} saiu da lista.", OdTipoToast.Info, acao = "Desfazer", aoAgir = { nav.vm.salvarPessoa(pe) }, duracaoMs = OdMovimento.duracaoToastComAcao.toLong())
+            },
+            { dialogo = null },
         )
     }
     // Voltando do cadastro da chave Pix: reabre a folha de cobrança.
@@ -181,9 +204,9 @@ fun TelaPessoa(d: Dados, nav: Nav, id: Long) {
 
 /** Saldo de um par com os motivos: os lançamentos e eventos que o formam, com data e valor. */
 @Composable
-private fun PainelPar(d: Dados, s: SaldoPar, outro: String, cor: androidx.compose.ui.graphics.Color, nav: Nav) {
+private fun PainelPar(d: Dados, s: SaldoPar, cor: androidx.compose.ui.graphics.Color, nav: Nav) {
     PainelLista {
-        LinhaValor(outro, "${d.quem(s.devedor, true)} deve a ${d.quem(s.credor)}", reais(s.centavos), cor)
+        LinhaValor("${d.quem(s.devedor, true)} deve a ${d.quem(s.credor)}", null, reais(s.centavos), cor)
         for (m in s.motivos) {
             val o = m.origem
             LinhaValor(
@@ -312,7 +335,8 @@ fun FormPessoa(d: Dados, nav: Nav, id: Long?) {
         }
     }
     var salvo by remember { mutableStateOf(false) } // um segundo toque em Salvar não grava de novo
-    fun salvar() {
+    val focoNome = remember { FocusRequester() }; val focoApelido = remember { FocusRequester() }; val focoTelefone = remember { FocusRequester() }
+    fun salvar(outra: Boolean = false) {
         if (salvo) return
         val repetido = nome.isNotBlank() && (nav.vm.dados.value ?: d).pessoas.any { it.id != id && it.nome.trim().equals(nome.trim(), ignoreCase = true) }
         when {
@@ -323,23 +347,25 @@ fun FormPessoa(d: Dados, nav: Nav, id: Long?) {
                 val p = (original ?: PessoaEnt(nome = "")).copy(
                     nome = nome.trim(), apelido = apelido.trim().ifEmpty { null }, telefone = telefone.trim().ifEmpty { null },
                 )
-                nav.vm.salvarPessoa(p)
-                nav.toasts.mostrar(if (original == null) "${p.nome} adicionada." else "Dados de ${p.nome} salvos.")
-                nav.voltar()
+                nav.toasts.mostrar(if (original == null) "${p.nome} entrou na lista." else "Dados de ${p.nome} salvos.")
+                if (outra) {
+                    nome = ""; apelido = ""; telefone = ""; focoNome.requestFocus()
+                    nav.vm.salvarPessoa(p) { salvo = false }
+                } else { nav.vm.salvarPessoa(p); nav.voltar() }
             }
         }
     }
-    OdTelaApp(if (original == null) "Adicionar pessoa" else "Editar ${original.nome}", aoVoltar = { nav.voltar() }, toasts = nav.toasts) { p ->
-        OdColuna(p) {
-            if (original == null) OdBotao("Importar dos contatos", {
+    TelaFormulario(if (original == null) "Adicionar pessoa" else "Editar ${original.nome}", nav, { salvar() }, habilitado = nome.isNotBlank() && !repetido) {
+        CampoTexto(nome, { nome = it }, "Nome", erro = if (repetido) "Já existe alguém com esse nome" else null, focar = original == null, foco = focoNome, aoEnter = { focoApelido.requestFocus() })
+        if (original == null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OdBotao("Importar contato", {
                 try { contato.launch(Unit) } catch (e: ActivityNotFoundException) { nav.toasts.mostrar("Este celular não tem um app de contatos.", OdTipoToast.Erro) }
-            }, Modifier.fillMaxWidth(), icone = OdIcones.Usuarios)
-            CampoTexto(nome, { nome = it }, "Nome", erro = if (repetido) "Já existe alguém com esse nome" else null)
-            CampoTexto(apelido, { apelido = it }, "Apelido (opcional)")
-            CampoTexto(telefone, { telefone = it }, "Telefone (opcional)", dica = "(48) 99999-9999", teclado = KeyboardType.Phone)
-            Nota("Com telefone, o botão Cobrar abre o WhatsApp, o Telegram ou o SMS com um resumo pronto.")
-            OdBotao("Salvar", { salvar() }, Modifier.fillMaxWidth(), tipo = OdTipoBotao.Primario, habilitado = nome.isNotBlank() && !repetido)
+            }, Modifier.weight(1f))
+            OdBotao("Salvar e pôr outra", { salvar(outra = true) }, Modifier.weight(1f), habilitado = nome.isNotBlank() && !repetido)
         }
+        CampoTexto(apelido, { apelido = it }, "Apelido (opcional)", foco = focoApelido, aoEnter = { focoTelefone.requestFocus() })
+        CampoTexto(telefone, { telefone = it }, "Telefone (opcional)", dica = "(48) 99999-9999", teclado = KeyboardType.Phone, foco = focoTelefone)
+        Nota("Com telefone, o botão Cobrar abre a conversa no WhatsApp com a mensagem pronta.")
     }
 }
 

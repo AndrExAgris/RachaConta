@@ -94,6 +94,8 @@ abstract class BaseTelas {
         tela.waitForIdle()
     }
 
+    fun contarTocaveis(texto: String) = tela.onAllNodes((hasText(texto) or hasContentDescription(texto)) and hasClickAction()).fetchSemanticsNodes(false).size
+
     fun digitar(rotulo: String, texto: String) {
         tela.onAllNodes(hasSetTextAction() and hasText(rotulo, substring = true)).onFirst().performTextInput(texto)
         tela.waitForIdle()
