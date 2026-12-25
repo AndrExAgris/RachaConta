@@ -13,6 +13,7 @@ Como retomar: ler esta tabela, `git log`, e seguir no próximo ciclo. Fotos de c
 | 3 | lançar gasto | Salvar fixo acima do teclado, com um resumo do que vai ser salvo; a busca de pessoas virou um chip (dois campos grandes a menos); Enter no valor fecha o teclado e mostra as pessoas |
 | 4 | lançar gasto | Títulos de sempre em chips; "Mesmos de…" repete o grupo do último gasto; "Dividir os R$ X que faltam" completa os valores; partes alinhadas |
 | 5 | pagamento e dívida | Saldos existentes sugeridos: um toque preenche valor e pessoas; na tela da pessoa, "Já me pagou" e "Paguei R$ X"; o resumo diz o que ainda falta ou quem passa a dever |
+| 6 | acerto direto e otimizado | Tocar numa transferência explica o motivo; as suas vêm primeiro; "Pagou outro valor"; pagamento marcado tem Desfazer; dívidas que se anulam em círculo (sobravam depois de pagar tudo pelo Otimizado) são avisadas e podem ser zeradas |
 
 ## Decisões conservadoras (para o André rever)
 
@@ -22,4 +23,4 @@ Como retomar: ler esta tabela, `git log`, e seguir no próximo ciclo. Fotos de c
 
 ## Próxima área
 
-Ciclo 6: acerto direto e otimizado (explicar cada transferência, outro valor, desfazer).
+Ciclo 7: eventos (minha parte, participantes em poucos toques, desfazer apagar).

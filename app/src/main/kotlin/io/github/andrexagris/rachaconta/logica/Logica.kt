@@ -202,6 +202,21 @@ object Acerto {
     fun direto(pares: List<SaldoPar>): List<Transferencia> = pares.map { Transferencia(it.devedor, it.credor, it.centavos) }
 
     /**
+     * Dívidas que se anulam em círculo: A deve a B, B deve a C e C deve a A, e cada um termina com saldo zero. Acontece
+     * depois de pagar tudo pelo Otimizado: ninguém precisa pagar mais nada, mas os pares continuam com dívida no papel.
+     * Devolve os pares dos grupos (pessoas ligadas por dívidas) em que o saldo de todo mundo é zero.
+     */
+    fun emCirculo(pares: List<SaldoPar>): List<SaldoPar> {
+        val grupo = mutableMapOf<Long, Long>()
+        fun raiz(p: Long): Long { var r = p; while (grupo.getOrPut(r) { r } != r) r = grupo.getValue(r); return r }
+        for (s in pares) grupo[raiz(s.devedor)] = raiz(s.credor)
+        val liquido = mutableMapOf<Long, Long>()
+        for (s in pares) { liquido.merge(s.devedor, -s.centavos, Long::plus); liquido.merge(s.credor, s.centavos, Long::plus) }
+        val comSaldo = liquido.filterValues { it != 0L }.keys.map { raiz(it) }.toSet()
+        return pares.filter { raiz(it.devedor) !in comSaldo }
+    }
+
+    /**
      * Modo Otimizado: com até [LIMITE_EXATO] pessoas com saldo, separa no máximo de subgrupos que se zeram sozinhos
      * (o mínimo exato de transferências é n − número de subgrupos) e acerta cada subgrupo ligando o maior devedor ao
      * maior credor. Acima disso, só o guloso. Sempre no máximo n − 1 transferências.

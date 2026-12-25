@@ -119,14 +119,20 @@ class EstadoApp(app: Application) : AndroidViewModel(app) {
 
     // Lançamentos
     fun salvarLancamento(c: LancamentoCompleto) = rodar { dao.salvarLancamento(c) }
-    fun apagarLancamento(id: Long) = rodar { dao.apagarLancamento(id) }
+    fun apagarLancamento(id: Long) = apagarLancamentos(listOf(id))
+    fun apagarLancamentos(ids: List<Long>) = rodar { dao.apagarLancamentos(ids) }
 
-    /** Transferência sugerida marcada como paga: vira um pagamento (dentro do evento, se for o caso). */
-    fun marcarPago(t: Transferencia, eventoId: Long?) = rodar {
-        dao.salvarLancamento(
-            LancamentoCompleto(
-                LancamentoEnt(tipo = Tipo.PAGAMENTO.name, titulo = "Pagamento", total = t.centavos, dataHora = System.currentTimeMillis(), eventoId = eventoId),
-                listOf(PagadorEnt(0, t.de, t.centavos)), listOf(ParticipacaoEnt(0, t.para, t.centavos)),
+    /** Transferências marcadas como pagas: viram pagamentos (dentro do evento, se for o caso). Devolve os ids em [depois]. */
+    fun marcarPagos(ts: List<Transferencia>, eventoId: Long?, depois: (List<Long>) -> Unit = {}) = rodar {
+        val agora = System.currentTimeMillis()
+        depois(
+            dao.salvarLancamentos(
+                ts.map { t ->
+                    LancamentoCompleto(
+                        LancamentoEnt(tipo = Tipo.PAGAMENTO.name, titulo = "Pagamento", total = t.centavos, dataHora = agora, eventoId = eventoId),
+                        listOf(PagadorEnt(0, t.de, t.centavos)), listOf(ParticipacaoEnt(0, t.para, t.centavos)),
+                    )
+                },
             ),
         )
     }

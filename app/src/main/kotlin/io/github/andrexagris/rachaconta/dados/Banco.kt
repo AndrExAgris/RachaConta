@@ -160,6 +160,12 @@ interface Dao_ {
     suspend fun apagarLancamento(id: Long) { apagarPagadores(id); apagarParticipacoes(id); apagarLancamentoSo(id) }
 
     @Transaction
+    suspend fun salvarLancamentos(cs: List<LancamentoCompleto>): List<Long> = cs.map { salvarLancamento(it) }
+
+    @Transaction
+    suspend fun apagarLancamentos(ids: List<Long>) = ids.forEach { apagarLancamento(it) }
+
+    @Transaction
     suspend fun fecharEvento(e: EventoEnt, linhas: List<LinhaEventoEnt>) {
         apagarLinhas(e.id); inserirLinhas(linhas); salvarEvento(e.copy(fechado = true))
     }

@@ -1,5 +1,8 @@
 package io.github.andrexagris.rachaconta.ui
 
+import io.github.andrexagris.rachaconta.logica.Movimento
+import io.github.andrexagris.opendesign.OdMovimento
+import androidx.compose.animation.animateContentSize
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.foundation.background
@@ -237,11 +240,8 @@ private fun MenuParticipantes(d: Dados, nav: Nav, e: EventoEnt, aoTirar: (Long) 
 
 @Composable
 private fun AbaAcertoEvento(d: Dados, nav: Nav, e: EventoEnt) {
-    val movs = d.movEvento(e.id)
-    val pares = Saldos.pares(movs, d.ordem)
-    val liq = Saldos.liquidos(movs)
     // Dentro do evento, o padrão é o Otimizado: todos estavam juntos.
-    ListaAcerto(d, nav, Acerto.direto(pares), Acerto.otimizado(liq, d.ordem), padraoOtimizado = true, eventoId = e.id, editavel = !e.fechado)
+    ListaAcerto(d, nav, d.movEvento(e.id), padraoOtimizado = true, eventoId = e.id, editavel = !e.fechado)
 }
 
 @Composable
@@ -249,41 +249,88 @@ fun TelaAcertoGeral(d: Dados, nav: Nav) {
     OdTelaApp("Acertar contas", aoVoltar = { nav.voltar() }, toasts = nav.toasts) { p ->
         OdColuna(p) {
             // Na conta geral, o padrão é o Direto: ninguém paga alguém com quem nunca saiu.
-            ListaAcerto(d, nav, Acerto.direto(d.paresGeral), Acerto.otimizado(d.liqGeral, d.ordem), padraoOtimizado = false, eventoId = null, editavel = true)
+            ListaAcerto(d, nav, d.movGeral, padraoOtimizado = false, eventoId = null, editavel = true)
             Spacer(Modifier.height(24.dp))
         }
     }
 }
 
 @Composable
-private fun ListaAcerto(
-    d: Dados, nav: Nav, direto: List<Transferencia>, otimizado: List<Transferencia>,
-    padraoOtimizado: Boolean, eventoId: Long?, editavel: Boolean,
-) {
+private fun ListaAcerto(d: Dados, nav: Nav, movs: List<Movimento>, padraoOtimizado: Boolean, eventoId: Long?, editavel: Boolean) {
     var modo by rememberSaveable(eventoId) { mutableStateOf(if (padraoOtimizado) "otimizado" else "direto") }
     var confirmar by remember { mutableStateOf<Transferencia?>(null) }
+    var explicada by remember(modo) { mutableStateOf<Transferencia?>(null) }
+    val pares = remember(movs) { Saldos.pares(movs, d.ordem) }
+    val liq = remember(movs) { Saldos.liquidos(movs) }
+    val otimizado = remember(movs) { Acerto.otimizado(liq, d.ordem) }
+    // As transferências que me envolvem vêm primeiro.
+    val lista = (if (modo == "direto") Acerto.direto(pares) else otimizado).sortedByDescending { it.de == d.euId || it.para == d.euId }
+    if (pares.isEmpty()) {
+        OdVazio(OdIcones.Sucesso, "Tudo acertado", "Ninguém deve nada a ninguém aqui.")
+        return
+    }
+    fun registrar(ts: List<Transferencia>, aviso: String) = nav.vm.marcarPagos(ts, eventoId) { ids ->
+        nav.toasts.mostrar(aviso, acao = "Desfazer", aoAgir = { nav.vm.apagarLancamentos(ids) }, duracaoMs = OdMovimento.duracaoToastComAcao.toLong())
+    }
+    val circulo = remember(pares) { Acerto.emCirculo(pares) }
+    if (circulo.isNotEmpty() && editavel) OdPainel(titulo = "Dívidas que se anulam") {
+        Text(
+            circulo.joinToString(", ") { "${d.quem(it.devedor)} → ${d.quem(it.credor)} (${reais(it.centavos)})" } +
+                ". Cada um tem a pagar o mesmo que tem a receber: ninguém precisa pagar nada.",
+            style = OdTema.tipografia.ui, color = OdTema.cores.texto2,
+        )
+        OdBotao("Zerar estas dívidas", { registrar(Acerto.direto(circulo), "Dívidas zeradas.") }, Modifier.fillMaxWidth())
+    }
+    if (circulo.size == pares.size) return
     OdSegmentado(listOf("direto" to "Direto", "otimizado" to "Otimizado"), modo, { modo = it })
-    val lista = if (modo == "direto") direto else otimizado
     OdAjuda(
-        if (modo == "direto") "Cada par acerta o próprio saldo: ${plural(direto.size, "transferência", "transferências")}."
-        else "O menor número de transferências: ${otimizado.size} em vez de ${direto.size}. Pode ligar quem não saiu junto.",
+        when {
+            modo == "direto" -> "Cada um paga a quem deve: ${plural(pares.size, "transferência", "transferências")}. Toque numa linha para ver o motivo."
+            otimizado.size < pares.size -> "O menor número de transferências: ${otimizado.size} em vez de ${pares.size}. Alguém pode pagar a quem não devia, mas cada um termina pagando o mesmo total. Toque numa linha para ver o motivo."
+            else -> "O Direto já usa o menor número de transferências: ${otimizado.size}."
+        },
     )
-    if (lista.isEmpty()) OdVazio(OdIcones.Sucesso, "Tudo acertado", "Ninguém deve nada a ninguém aqui.")
-    else OdPainel {
-        for (t in lista) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-            Column(Modifier.weight(1f)) {
-                Text("${d.nome(t.de)} → ${d.nome(t.para)}", style = OdTema.tipografia.ui)
-                Text(reais(t.centavos), style = OdTema.tipografia.uiMedio, color = corPagar())
+    OdPainel {
+        for (t in lista) Column(Modifier.fillMaxWidth().animateContentSize()) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    Modifier.weight(1f).heightIn(min = 48.dp).odClicavel({ explicada = if (explicada == t) null else t }, rotulo = "Ver o motivo"),
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text("${d.quem(t.de, true)} → ${d.quem(t.para)}", style = OdTema.tipografia.ui)
+                    Text(
+                        reais(t.centavos), style = OdTema.tipografia.uiMedio.copy(fontFeatureSettings = "tnum"),
+                        color = when (d.euId) { t.para -> corReceber(); t.de -> corPagar(); else -> OdTema.cores.texto2 },
+                    )
+                }
+                if (editavel) OdBotao("Já pagou", { confirmar = t }, tipo = OdTipoBotao.Secundario)
             }
-            if (editavel) OdBotao("Marcar como pago", { confirmar = t }, tipo = OdTipoBotao.Secundario)
+            if (explicada == t) {
+                val par = pares.firstOrNull { it.devedor == t.de && it.credor == t.para }
+                if (modo == "direto" && par != null) Column(Modifier.padding(top = 4.dp)) {
+                    for (m in par.motivos) Row(Modifier.fillMaxWidth()) {
+                        Text(m.origem.titulo + if (m.centavos < 0) " (desconta)" else "", style = OdTema.tipografia.uiPequeno, color = OdTema.cores.texto2, modifier = Modifier.weight(1f))
+                        Text((if (m.centavos < 0) "−" else "+") + reais(m.centavos), style = OdTema.tipografia.uiPequeno, color = OdTema.cores.texto2)
+                    }
+                } else Nota(
+                    "Somando tudo, ${d.quem(t.de)} tem ${reais(liq[t.de] ?: 0)} a pagar e ${d.quem(t.para)} tem ${reais(liq[t.para] ?: 0)} a receber" +
+                        (if (par == null) ". Os dois não devem nada um ao outro direto: este pagamento junta dívidas com outras pessoas." else "."),
+                )
+            }
         }
     }
     confirmar?.let { t ->
         OdDialogo(
-            "${d.quem(t.de, true)} pagou ${reais(t.centavos)} para ${d.quem(t.para)}?", "Cria o pagamento" + (if (eventoId != null) " no evento" else " na conta geral") + ". Dá para apagar depois no histórico.",
+            "${d.quem(t.de, true)} pagou ${reais(t.centavos)} para ${d.quem(t.para)}?", "O pagamento entra" + (if (eventoId != null) " no evento" else " na conta geral") + " e abate a dívida.",
             "Marcar como pago",
-            { nav.vm.marcarPago(t, eventoId); confirmar = null; nav.toasts.mostrar("Pagamento registrado.") },
+            {
+                confirmar = null
+                registrar(listOf(t), "Pagamento registrado.")
+            },
             { confirmar = null },
+            conteudo = {
+                OdBotao("Pagou outro valor", { confirmar = null; nav.abrir(Tela.FormPagamento(null, eventoId, Sugestao(t.de, t.para, t.centavos))) }, Modifier.fillMaxWidth(), navega = true)
+            },
         )
     }
 }

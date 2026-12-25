@@ -1,5 +1,6 @@
 package io.github.andrexagris.rachaconta.ui
 
+import io.github.andrexagris.opendesign.OdMovimento
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
@@ -247,7 +248,7 @@ fun apagarComDesfazer(nav: Nav, c: LancamentoCompleto) {
     nav.vm.apagarLancamento(c.l.id)
     nav.voltar()
     val nome = when (c.l.tipo) { "PAGAMENTO" -> "Pagamento"; "DIVIDA" -> "Dívida"; else -> "Gasto" }
-    nav.toasts.mostrar("$nome apagado.", OdTipoToast.Info, acao = "Desfazer", aoAgir = { nav.vm.salvarLancamento(c) })
+    nav.toasts.mostrar("$nome apagado.", OdTipoToast.Info, acao = "Desfazer", aoAgir = { nav.vm.salvarLancamento(c) }, duracaoMs = OdMovimento.duracaoToastComAcao.toLong())
 }
 
 /** Ação "dividir o que falta" entre quem está em branco, ou null se não há o que completar. */
