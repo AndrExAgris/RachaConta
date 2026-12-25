@@ -9,11 +9,11 @@ App Android para registrar quem pagou o quê entre amigos e mostrar quem deve pa
 - **Gasto ainda não pago:** dá para lançar sem saber quem vai pagar (ou entre quem vai dividir). Ele fica em aberto e só gera dívida quando esses campos forem preenchidos.
 - **Dívidas e pagamentos:** "A deve R$ X a B" e "A pagou R$ X para B", entre quaisquer duas pessoas.
 - **Eventos (rolês):** participantes, lançamentos e acerto próprios. Ao fechar, o que sobrou vai para a conta geral numa linha com o nome do evento. Dá para reabrir.
-- **Acerto de contas** em dois modos: Direto (cada par acerta entre si) e Otimizado (o menor número de transferências). Cada sugestão tem "Marcar como pago".
+- **Acerto de contas** em dois modos: Direto (cada par acerta entre si) e Otimizado (o menor número de transferências). Tocar numa sugestão mostra o motivo, e "Já pagou" registra o pagamento.
 - **Cada saldo explicado:** a tela da pessoa mostra os lançamentos e eventos que formam cada saldo.
-- **Cobrar** pelo WhatsApp, Telegram, SMS ou outro app, com um resumo pronto.
-- **Histórico** com filtro por pessoa e período; editar e apagar com Desfazer.
-- **Backup** de todos os dados num arquivo JSON (exportar e importar).
+- **Cobrar** pelo WhatsApp, Telegram ou outro app, com um resumo pronto, e mandar o acerto de um evento no grupo.
+- **Histórico** por mês, com busca e filtro por pessoa e período; editar e apagar com Desfazer.
+- **Backup** de todos os dados num arquivo JSON (exportar e importar, com Desfazer).
 - Tema escuro do [Open Design](https://github.com/AndrExAgris/OpenDesign), com fundo cinza neutro, cinza azulado ou OLED.
 - Valores em centavos inteiros: nenhum centavo se perde. Quando a divisão não fecha, o centavo que sobra vai para a primeira pessoa em ordem alfabética, e a prévia mostra isso.
 

@@ -18,11 +18,10 @@ Componentes criados no próprio app (em `app/.../ui/Comum.kt`) seguindo as regra
 - **WhatsApp:** números sem código do país recebem +55 (Brasil). Telefone de outro país precisa ser salvo com o "+".
 - **Importar dos contatos:** o seletor mostra só contatos com telefone, porque é o que dá para ler sem pedir permissão de ler a agenda.
 - **Pessoa sem saldo, mas com histórico:** só dá para arquivar, não apagar, para não mudar lançamentos antigos.
-- **Testes de interface:** há testes unitários da lógica (saldos, acerto, eventos, centavos e o cenário do mês) e do backup. Não há testes instrumentados de tela.
+- **Testes de interface:** as telas são testadas sem emulador (Robolectric), com o banco de verdade. Não há testes num aparelho real: teclado, WhatsApp, contatos e o seletor de arquivos precisam ser conferidos à mão.
 
 ## Ideias para depois
 
-- Desfazer também ao fechar e reabrir evento (hoje pede confirmação).
 - Escolher a ordem da lista de saldos (por valor ou por nome).
 - Lembrete para cobrar quem deve há muito tempo.
 

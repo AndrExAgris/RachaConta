@@ -26,10 +26,26 @@ Como retomar: ler esta tabela, `git log`, e seguir no próximo ciclo. Fotos de c
 
 ## Decisões conservadoras (para o André rever)
 
+- Nada vem pré-marcado no gasto (pagador e divisão), como já era: só atalhos de um toque ("Mesmos de…", "Todos").
+- Dívidas que se anulam em círculo só são zeradas com um toque explícito, nunca sozinhas.
+- O título do gasto continua obrigatório.
+- O texto da mensagem curta de cobrança mudou ("Oi, Ana! Ficou R$ 23,68 entre a gente (…)."), e a asserção do teste antigo mudou junto.
+- Voltar com algo preenchido agora pede confirmação.
+- Fechar evento, apagar e importar continuam pedindo confirmação, mesmo com Desfazer.
+
 ## Tentado e desfeito
+
+- Ciclo 15: deixar só o aviso (toast) mais novo na tela. A fila é interna do Open Design e a cópia não se edita aqui; virou sugestão.
 
 ## Sugestões grandes (não implementadas)
 
+- Atalho no ícone do app e widget "Novo gasto".
+- Compartilhar um evento com quem está no rolê (arquivo ou sincronização), para outra pessoa lançar também.
+- Backup automático numa pasta escolhida.
+- Lembrete para cobrar dívida antiga.
+- Opção para já abrir o gasto com "eu paguei, dividido entre todos do evento".
+- No Open Design: avisos em sequência não se empilharem (até três cobrem parte do formulário).
+
 ## Próxima área
 
-Nenhuma: os 15 ciclos terminaram. Falta só a versão 0.5.0.
+Nenhuma: os 15 ciclos terminaram e saíram na versão 0.5.0.
