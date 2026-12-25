@@ -51,6 +51,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.OffsetMapping
@@ -124,7 +126,7 @@ fun CampoCentavos(
             campo = TextFieldValue(texto, TextRange(cursor))
             if (texto != digitos) aoMudar(texto)
         },
-        modifier = modifier.focusRequester(foco).areaDeCampo(),
+        modifier = modifier.focusRequester(foco).areaDeCampo().semantics { contentDescription = rotulo?.let { "Valor: $it" } ?: "Valor" },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
         textStyle = estilo.copy(color = c.texto),

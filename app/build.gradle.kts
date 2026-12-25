@@ -46,6 +46,20 @@ android {
         compose = true
         buildConfig = true
     }
+    testOptions {
+        // Testes de tela sem emulador (Robolectric): precisam dos recursos do app.
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            it.maxHeapSize = "1536m"
+            // ./gradlew testDebugUnitTest --tests '*FotosTest' -Pfotos=/pasta grava uma imagem de cada tela.
+            val fotos = (project.findProperty("fotos") as String?).orEmpty()
+            it.inputs.property("fotos", fotos)
+            it.systemProperty("fotos", fotos)
+            it.systemProperty("robolectric.graphicsMode", "NATIVE")
+            it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
+            if (fotos.isNotEmpty()) it.systemProperty("roborazzi.test.record", "true")
+        }
+    }
     dependenciesInfo {
         // Sem o bloco de dependências assinado pelo Google: o APK fica igual ao que o código gera.
         includeInApk = false
@@ -67,4 +81,10 @@ dependencies {
     ksp(libs.androidx.room.compiler)
     implementation(libs.kotlinx.serialization.json)
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
