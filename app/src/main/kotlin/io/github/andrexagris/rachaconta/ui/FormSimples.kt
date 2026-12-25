@@ -94,11 +94,13 @@ fun FormPagamentoOuDivida(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?,
         nav.voltar()
     }
 
-    OdTelaApp(
-        when { ol != null -> "Editar $nomeTipo"; divida -> "Nova dívida"; else -> "Novo pagamento" }, aoVoltar = { nav.voltar() }, toasts = nav.toasts,
+    val a = primeira; val b = segunda
+    TelaFormulario(
+        when { ol != null -> "Editar $nomeTipo"; divida -> "Nova dívida"; else -> "Novo pagamento" }, nav, if (editavel) ({ salvar() }) else null, habilitado = total > 0,
+        resumo = if (total <= 0 || a == null || b == null) null
+        else if (divida) "${d.quem(a, true)} deve ${reais(total)} a ${d.quem(b)}." else "${d.quem(a, true)} pagou ${reais(total)} para ${d.quem(b)}.",
         acoes = { if (ol != null && editavel) OdBotaoIcone(OdIcones.Lixeira, "Apagar $nomeTipo", { confirmarApagar = true }) },
-    ) { p ->
-        OdColuna(p) {
+    ) {
             if (!editavel) Nota("Este lançamento é de um evento fechado. Reabra o evento para editar.", OdTema.cores.aviso.texto)
             // Dívida: descrição no topo (teclado normal), Enter passa para o valor. Pagamento: só o valor, já com o teclado numérico.
             if (divida) CampoTexto(descricao, { descricao = it }, "Descrição (opcional)", dica = "Ex.: ingresso do show", focar = ol == null, aoEnter = { focoValor.requestFocus() })
@@ -116,18 +118,11 @@ fun FormPagamentoOuDivida(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?,
                             segunda = if (pid == segunda) null else pid
                         })
                     }
-                    if (primeira != null && segunda != null) Nota(
-                        if (divida) "${d.quem(primeira!!, true)} deve ${reais(total)} a ${d.quem(segunda!!)}."
-                        else "${d.quem(primeira!!, true)} pagou ${reais(total)} para ${d.quem(segunda!!)}. Isso abate o que ${d.quem(primeira!!)} deve a ${d.quem(segunda!!)}.",
-                    )
                     CampoDataHora(dataHora, { dataHora = it })
                     if (evento != null) LinhaValor("Evento", evento.nome, null, icone = OdIcones.Estrela)
                     else if (d.eventosAbertos.isNotEmpty()) LinhaValor("Evento", "Nenhum: vai direto para a conta geral", null, icone = OdIcones.Estrela) { escolherEvento = true }
                 }
             }
-            if (editavel) OdBotao("Salvar", { salvar() }, Modifier.fillMaxWidth(), tipo = OdTipoBotao.Primario, habilitado = total > 0)
-            Spacer(Modifier.height(24.dp))
-        }
     }
     if (escolherEvento) MenuFlutuante({ escolherEvento = false }, titulo = "Lançar em qual evento?") {
         OdLinhaOpcao("Nenhum (conta geral)", eventoId == null, { eventoId = null; escolherEvento = false })

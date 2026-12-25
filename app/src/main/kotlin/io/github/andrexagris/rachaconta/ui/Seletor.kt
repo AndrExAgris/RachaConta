@@ -34,15 +34,16 @@ fun SeletorPessoas(
     antes: @Composable () -> Unit = {}, depois: @Composable () -> Unit = {},
 ) {
     var termo by rememberSaveable { mutableStateOf("") }
+    var buscando by rememberSaveable { mutableStateOf(false) }
     // Os resultados aparecem logo abaixo da busca: rola a tela para eles não ficarem atrás do teclado.
     val verResultados = remember { BringIntoViewRequester() }
     val faixa = Selecao.faixa(candidatos, marcados, d.euId, d.recencia, d.ordem)
     val busca = Selecao.buscar(termo, d.paraBusca, candidatos, d.ordem)
 
-    fun escolher(id: Long) { if (id !in marcados) aoTocar(id); termo = "" }
+    fun escolher(id: Long) { if (id !in marcados) aoTocar(id); termo = ""; buscando = false }
     fun trazer(id: Long) { if (eventoId != null) nav.vm.adicionarParticipante(eventoId, id); escolher(id) }
     fun criar(nome: String) {
-        termo = ""
+        termo = ""; buscando = false
         nav.vm.salvarPessoa(PessoaEnt(nome = nome)) { novo ->
             if (eventoId != null) nav.vm.adicionarParticipante(eventoId, novo)
             aoTocar(novo)
@@ -58,9 +59,12 @@ fun SeletorPessoas(
             antes()
             for (pid in faixa) Chip(d.nome(pid), pid in marcados, { aoTocar(pid) })
             depois()
+            // Quem não coube na faixa (ou ainda não existe) fica a um toque, sem ocupar a tela de quem não precisa.
+            val resto = candidatos.count { it !in faixa }
+            if (!buscando) Chip(if (resto > 0) "Buscar (+$resto)" else "Outra pessoa", false, { buscando = true }, icone = if (resto > 0) null else OdIcones.Somar)
         }
-        CampoTexto(
-            termo, { termo = it }, if (eventoId != null) "Buscar no evento" else "Buscar pessoa", dica = "Nome ou apelido",
+        if (buscando) CampoTexto(
+            termo, { termo = it }, if (eventoId != null) "Buscar no evento" else "Buscar pessoa", dica = "Nome ou apelido", focar = true,
             aoEnter = {
                 when {
                     busca.achados.size == 1 -> escolher(busca.achados.first())
@@ -71,7 +75,7 @@ fun SeletorPessoas(
         )
         if (termo.isNotBlank()) Column(Modifier.bringIntoViewRequester(verResultados)) {
             Chips {
-                for (pid in busca.achados) Chip(d.nome(pid), pid in marcados, { if (pid in marcados) { aoTocar(pid); termo = "" } else escolher(pid) })
+                for (pid in busca.achados) Chip(d.nome(pid), pid in marcados, { if (pid in marcados) { aoTocar(pid); termo = ""; buscando = false } else escolher(pid) })
                 busca.trazer?.let { id -> Chip("Adicionar ${d.nome(id)} ao evento", false, { trazer(id) }, icone = OdIcones.Somar) }
                 busca.criar?.let { nome -> Chip("Criar pessoa \"$nome\"", false, { criar(nome) }, icone = OdIcones.Somar) }
             }

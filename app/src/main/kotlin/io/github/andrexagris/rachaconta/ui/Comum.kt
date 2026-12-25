@@ -112,6 +112,7 @@ fun CampoCentavos(
     foco: FocusRequester = remember { FocusRequester() },
 ) {
     val c = OdTema.cores
+    val focoAtual = androidx.compose.ui.platform.LocalFocusManager.current
     if (focar) LaunchedEffect(Unit) { foco.requestFocus() }
     var campo by remember { mutableStateOf(TextFieldValue(digitos, TextRange(digitos.length))) }
     // Mudança vinda de fora (ex.: trocar o modo da divisão limpa o valor): leva o cursor para o fim.
@@ -128,7 +129,9 @@ fun CampoCentavos(
         },
         modifier = modifier.focusRequester(foco).areaDeCampo().semantics { contentDescription = rotulo?.let { "Valor: $it" } ?: "Valor" },
         singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = if (grande) ImeAction.Done else ImeAction.Next),
+        // No valor do topo, Enter fecha o teclado e deixa as pessoas à vista.
+        keyboardActions = KeyboardActions(onDone = { focoAtual.clearFocus() }),
         textStyle = estilo.copy(color = c.texto),
         cursorBrush = SolidColor(c.primaria.cor),
         visualTransformation = TransformacaoValor,

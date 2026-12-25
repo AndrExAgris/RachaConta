@@ -125,11 +125,11 @@ fun FormGasto(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?) {
         nav.voltar()
     }
 
-    OdTelaApp(
-        if (ol == null) "Novo gasto" else "Editar gasto", aoVoltar = { nav.voltar() }, toasts = nav.toasts,
+    TelaFormulario(
+        if (ol == null) "Novo gasto" else "Editar gasto", nav, if (editavel) ({ salvar() }) else null, habilitado = total > 0,
+        resumo = if (total > 0) resumoGasto(d, total, modo, pagadores.keys, entre.size) else null,
         acoes = { if (ol != null && editavel) OdBotaoIcone(OdIcones.Lixeira, "Apagar gasto", { confirmarApagar = true }) },
-    ) { p ->
-        OdColuna(p) {
+    ) {
             if (!editavel) Nota("Este gasto é de um evento fechado. Reabra o evento para editar.", OdTema.cores.aviso.texto)
             // 1. Título no topo, com o teclado normal já aberto num gasto novo; Enter passa para o valor.
             CampoTexto(titulo, { titulo = it }, "Título", dica = "Ex.: Uber, açaí, mercado", focar = ol == null, aoEnter = { focoValor.requestFocus() })
@@ -158,7 +158,6 @@ fun FormGasto(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?) {
                             })
                         },
                     )
-                    if (pagadores.isEmpty()) Nota("Sem ninguém marcado, o gasto fica como ainda não pago e não gera dívida. Dá para marcar quem pagou depois.")
                     if (variosPagadores && pagadores.isNotEmpty()) {
                         val soma = pagadores.values.sumOf { digitosParaCentavos(it) }
                         for (pid in pagadores.keys.sortedWith(d.ordem)) Row(verticalAlignment = Alignment.CenterVertically) {
@@ -182,7 +181,6 @@ fun FormGasto(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?) {
                                 })
                         },
                     )
-                    if (entre.isEmpty()) Nota("Sem ninguém marcado, a divisão fica em aberto e o gasto não gera dívida até ser dividido.")
 
                     if (entre.isNotEmpty()) {
                         // 5. Modo.
@@ -201,9 +199,6 @@ fun FormGasto(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?) {
                     else if (d.eventosAbertos.isNotEmpty()) LinhaValor("Evento", "Nenhum: vai direto para a conta geral", null, icone = OdIcones.Estrela) { escolherEvento = true }
                 }
             }
-            if (editavel) OdBotao("Salvar", { salvar() }, Modifier.fillMaxWidth(), tipo = OdTipoBotao.Primario, habilitado = total > 0)
-            Spacer(Modifier.height(24.dp))
-        }
     }
 
     if (escolherEvento) MenuFlutuante({ escolherEvento = false }, titulo = "Lançar em qual evento?") {
@@ -221,6 +216,18 @@ fun FormGasto(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?) {
         "Apagar o gasto \"${original.l.titulo}\"?", "Os saldos são recalculados na hora. Dá para desfazer logo depois.",
         "Apagar", { confirmarApagar = false; apagarComDesfazer(nav, original) }, { confirmarApagar = false },
     )
+}
+
+/** A linha acima do Salvar: o que este gasto vai virar. */
+private fun resumoGasto(d: Dados, total: Long, modo: ModoDivisao, pagadores: Set<Long>, entre: Int): String {
+    val quem = when (pagadores.size) { 0 -> ""; 1 -> "${d.quem(pagadores.first(), true)} pagou"; else -> "${pagadores.size} pessoas pagaram" }
+    return when {
+        pagadores.isEmpty() && entre == 0 -> "Ainda não pago e sem divisão: não gera dívida por enquanto."
+        pagadores.isEmpty() -> "Ainda não pago: não gera dívida até marcar quem pagou."
+        entre == 0 -> "$quem, sem divisão: não gera dívida até marcar entre quem."
+        modo == ModoDivisao.IGUAL && entre > 1 -> "$quem ${reais(total)}: ${if (total % entre == 0L) "" else "cerca de "}${reais(total / entre)} para cada um."
+        else -> "$quem ${reais(total)}, dividido entre ${plural(entre, "pessoa", "pessoas")}."
+    }
 }
 
 private fun valorInicial(modo: ModoDivisao) = when (modo) { ModoDivisao.PARTES -> "1"; else -> "" }
