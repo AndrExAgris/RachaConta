@@ -13,7 +13,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
@@ -54,7 +54,11 @@ abstract class BaseTelas {
         RuntimeEnvironment.getApplication().deleteDatabase("rachaconta.db")
     }
 
-    @Before fun bancoNovo() = limparInstancia()
+    /**
+     * Abre já o banco deste teste. A fábrica de ViewModel do Android guarda a primeira Application do processo: se o app
+     * abrisse o banco, todo teste que começa vazio usaria a pasta do primeiro teste, com os dados dele.
+     */
+    @Before fun bancoNovo() { limparInstancia(); dao }
     @After fun fecharBanco() = limparInstancia()
 
     val dao get() = Banco.de(RuntimeEnvironment.getApplication()).dao()
@@ -68,13 +72,16 @@ abstract class BaseTelas {
         esperar { existe("Início") }
     }
 
+    private fun textosNaTela() = tela.onAllNodes(SemanticsMatcher("texto") { SemanticsProperties.Text in it.config }).fetchSemanticsNodes(false)
+        .joinToString(" | ") { n -> n.config[SemanticsProperties.Text].joinToString("/") { it.text } }
+
     /** O Room responde em outra linha de execução: espera até a condição valer (até 10 s). */
     fun esperar(oQue: String = "condição", condicao: () -> Boolean) {
         val fim = System.currentTimeMillis() + 10_000
         while (true) {
             tela.waitForIdle()
             if (condicao()) return
-            check(System.currentTimeMillis() < fim) { "Tempo esgotado esperando: $oQue" }
+            check(System.currentTimeMillis() < fim) { "Tempo esgotado esperando: $oQue. Na tela: ${textosNaTela()}" }
             Thread.sleep(20)
         }
     }
