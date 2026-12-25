@@ -181,6 +181,12 @@ interface Dao_ {
     }
 
     @Transaction
+    suspend fun restaurarEvento(e: EventoEnt, participantes: List<ParticipanteEventoEnt>, lancamentos: List<LancamentoCompleto>, linhas: List<LinhaEventoEnt>) {
+        salvarEvento(e); inserirParticipantes(participantes); salvarLancamentos(lancamentos)
+        apagarLinhas(e.id); inserirLinhas(linhas)
+    }
+
+    @Transaction
     suspend fun restaurar(b: Backup) {
         limparPagadores(); limparParticipacoes(); limparLancamentos(); limparLinhas(); limparParticipantes(); limparEventos(); limparPessoas()
         inserirPessoas(b.pessoas); inserirEventos(b.eventos); inserirParticipantes(b.participantesEvento)

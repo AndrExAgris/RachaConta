@@ -1,5 +1,8 @@
 package io.github.andrexagris.rachaconta.ui
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import io.github.andrexagris.rachaconta.logica.Selecao
 import io.github.andrexagris.rachaconta.logica.Movimento
 import io.github.andrexagris.opendesign.OdMovimento
 import androidx.compose.animation.animateContentSize
@@ -66,7 +69,7 @@ fun TelaEvento(d: Dados, nav: Nav, id: Long) {
     var menu by remember { mutableStateOf(false) }
     var dialogo by remember { mutableStateOf<String?>(null) }
     var tirar by remember { mutableStateOf<Long?>(null) }
-    val parts = d.participantes[id].orEmpty().sortedWith(d.ordem)
+    val parts = d.ordenar(d.participantes[id].orEmpty())
     val lancs = d.lancamentosDoEvento(id)
     val pendentes = d.pendentesDoEvento(id)
     val aberto = !e.fechado
@@ -89,7 +92,16 @@ fun TelaEvento(d: Dados, nav: Nav, id: Long) {
                         }
                         ValorGrande(reais(d.totalGastoEvento(id)), OdTema.cores.texto)
                     }
-                    Spacer(Modifier.height(12.dp))
+                    if (d.euId in parts && lancs.isNotEmpty()) {
+                        val saldo = d.meuSaldoEvento(id)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Sua parte: ${reais(d.minhaParteEvento(id))}", style = OdTema.tipografia.ui, color = OdTema.cores.texto2, modifier = Modifier.weight(1f))
+                            Text(
+                                when { saldo > 0 -> "Você recebe ${reais(saldo)}"; saldo < 0 -> "Você deve ${reais(saldo)}"; else -> "Você está em dia" },
+                                style = OdTema.tipografia.uiMedio, color = when { saldo > 0 -> corReceber(); saldo < 0 -> corPagar(); else -> OdTema.cores.texto2 },
+                            )
+                        }
+                    }
                     // Ações do evento no próprio cartão: adicionar lançamento e participantes.
                     // Participantes à esquerda; à direita, o mesmo botão + quadrado da tela inicial, no topo.
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -140,17 +152,24 @@ fun TelaEvento(d: Dados, nav: Nav, id: Long) {
             OdDialogo(
                 "Fechar ${e.nome}?",
                 if (previa.isEmpty()) "Todo mundo acertou dentro do evento: nada vai para a conta geral."
-                else "Vai para a conta geral: " + previa.joinToString("; ") { "${d.quem(it.devedor, true)} deve ${reais(it.centavos)} a ${d.quem(it.credor)}" } +
-                    ". Os lançamentos continuam no histórico, e dá para reabrir.",
+                else "Vai para a conta geral o que ainda falta acertar. Os lançamentos continuam no histórico, e dá para reabrir.",
                 "Fechar evento",
                 {
                     dialogo = null
                     try {
                         nav.vm.fecharEvento(d, e)
-                        nav.toasts.mostrar("${e.nome} fechado.")
+                        nav.toasts.mostrar("${e.nome} fechado.", acao = "Desfazer", aoAgir = { nav.vm.reabrirEvento(e) }, duracaoMs = OdMovimento.duracaoToastComAcao.toLong())
                     } catch (ex: IllegalArgumentException) { nav.toasts.mostrar("Há gastos em aberto no evento.", OdTipoToast.Erro) }
                 },
                 { dialogo = null },
+                conteudo = if (previa.isEmpty()) null else ({
+                    Column(Modifier.heightIn(max = 240.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        for (l in previa) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("${d.quem(l.devedor, true)} deve a ${d.quem(l.credor)}", style = OdTema.tipografia.ui, modifier = Modifier.weight(1f))
+                            Text(reais(l.centavos), style = OdTema.tipografia.uiMedio)
+                        }
+                    }
+                }),
             )
         }
         "reabrir" -> OdDialogo(
@@ -158,9 +177,13 @@ fun TelaEvento(d: Dados, nav: Nav, id: Long) {
             "Reabrir", { dialogo = null; nav.vm.reabrirEvento(e); nav.toasts.mostrar("${e.nome} reaberto.") }, { dialogo = null },
         )
         "apagar" -> OdDialogo(
-            "Apagar ${e.nome}?", "Apaga o evento e " + (if (lancs.size == 1) "o lançamento dele" else "os ${lancs.size} lançamentos dele") + (if (e.fechado) ", e a linha na conta geral" else "") + ". Isso não se desfaz.",
-            "Apagar", { dialogo = null; nav.vm.apagarEvento(id); nav.voltar(); nav.toasts.mostrar("${e.nome} apagado.") }, { dialogo = null },
-            destrutivo = true,
+            "Apagar ${e.nome}?", "Apaga o evento e " + (if (lancs.size == 1) "o lançamento dele" else "os ${lancs.size} lançamentos dele") + (if (e.fechado) ", e a linha na conta geral" else "") + ". Dá para desfazer logo depois.",
+            "Apagar",
+            {
+                dialogo = null; nav.vm.apagarEvento(id); nav.voltarDe(Tela.Evento(id))
+                nav.toasts.mostrar("${e.nome} apagado.", OdTipoToast.Info, acao = "Desfazer", aoAgir = { nav.vm.restaurarEvento(d, e) }, duracaoMs = OdMovimento.duracaoToastComAcao.toLong())
+            },
+            { dialogo = null },
         )
         "participantes" -> MenuParticipantes(d, nav, e, aoTirar = { tirar = it }) { dialogo = null }
     }
@@ -196,45 +219,50 @@ private fun CaixaParticipantes(n: Int, modifier: Modifier, aoTocar: () -> Unit) 
 }
 
 /**
- * Lista das pessoas do evento. Evento aberto: tocar numa pessoa oferece tirar do evento, e embaixo dá para adicionar
- * alguém da lista de pessoas ou criar uma pessoa nova ali mesmo.
+ * Pessoas do evento. Evento aberto: em cima, quem falta entra com um toque cada (o menu continua aberto para marcar
+ * vários) ou cria uma pessoa nova; embaixo, quem já está, e tocar oferece tirar.
  */
 @Composable
 private fun MenuParticipantes(d: Dados, nav: Nav, e: EventoEnt, aoTirar: (Long) -> Unit, aoFechar: () -> Unit) {
     var nova by remember { mutableStateOf("") }
-    var adicionando by remember { mutableStateOf(false) }
-    val dentro = d.participantes[e.id].orEmpty().sortedWith(d.ordem)
-    val fora = d.ativas.filter { it.id !in dentro }
-    val repetido = nova.isNotBlank() && d.pessoas.any { it.nome.trim().equals(nova.trim(), ignoreCase = true) }
-    MenuFlutuante(aoFechar, titulo = if (adicionando) "Adicionar participante" else "Participantes (${dentro.size})") {
-        if (!adicionando) {
-            if (dentro.isEmpty()) Nota("Ninguém no evento ainda.")
-            for (pid in dentro) LinhaValor(
-                d.nome(pid) + if (pid == d.euId) " (você)" else "", if (!e.fechado) "Tocar para tirar do evento" else null, null,
-                aoTocar = if (!e.fechado) ({ aoFechar(); aoTirar(pid) }) else null,
-            )
-            if (!e.fechado) {
-                Spacer(Modifier.height(8.dp))
-                OdBotao("Adicionar participante", { adicionando = true }, Modifier.fillMaxWidth(), tipo = OdTipoBotao.Secundario, icone = OdIcones.Somar)
-            }
-        } else {
-            if (fora.size > 1) OdItemFolha("Todos os que faltam (${fora.size})", OdIcones.Usuarios) {
-                fora.forEach { nav.vm.adicionarParticipante(e.id, it.id) }; adicionando = false
-            }
-            for (pe in fora) OdItemFolha(pe.nome) { nav.vm.adicionarParticipante(e.id, pe.id); adicionando = false }
-            if (fora.isEmpty()) Nota("Todas as pessoas já estão no evento. Crie uma nova abaixo.")
-            Spacer(Modifier.height(8.dp))
-            CampoTexto(nova, { nova = it }, "Pessoa nova", erro = if (repetido) "Já existe alguém com esse nome" else null)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OdBotao("Voltar", { adicionando = false }, tipo = OdTipoBotao.Terciario)
-                OdBotao("Criar e adicionar", {
-                    val nome = nova.trim()
-                    nav.vm.salvarPessoa(PessoaEnt(nome = nome)) { novoId -> nav.vm.adicionarParticipante(e.id, novoId) }
-                    nova = ""; adicionando = false
-                    nav.toasts.mostrar("$nome entrou no evento.")
-                }, habilitado = nova.isNotBlank() && !repetido, tipo = OdTipoBotao.Primario)
-            }
+    val dentro = d.ordenar(d.participantes[e.id].orEmpty())
+    val fora = d.ativas.map { it.id }.filter { it !in dentro }
+    val termo = Selecao.normalizar(nova)
+    val mesmo = d.pessoas.firstOrNull { Selecao.normalizar(it.nome) == termo }
+    fun adicionarNova() {
+        val nome = nova.trim()
+        when {
+            nome.isEmpty() -> return
+            mesmo == null -> nav.vm.salvarPessoa(PessoaEnt(nome = nome)) { id -> nav.vm.adicionarParticipante(e.id, id) }
+            mesmo.id in fora -> nav.vm.adicionarParticipante(e.id, mesmo.id)
+            else -> return
         }
+        nova = ""
+    }
+    MenuFlutuante(aoFechar, titulo = "Participantes (${dentro.size})") {
+        if (!e.fechado) {
+            if (fora.isNotEmpty()) {
+                RotuloCampo("Adicionar")
+                Chips {
+                    if (fora.size > 1) Chip("Todos (${fora.size})", false, { nav.vm.adicionarParticipante(e.id, *fora.toLongArray()) }, icone = OdIcones.Usuarios)
+                    // Os mais recentes primeiro; digitando, só quem combina.
+                    val mostrar = if (termo.isEmpty()) Selecao.faixa(fora, emptyList(), d.euId, d.recencia, d.ordem, 8)
+                    else Selecao.buscar(nova, d.paraBusca, fora.toSet(), d.ordem).achados
+                    for (pid in mostrar) Chip(d.nome(pid), false, { nav.vm.adicionarParticipante(e.id, pid); nova = "" }, icone = OdIcones.Somar)
+                }
+            }
+            CampoTexto(
+                nova, { nova = it }, if (fora.isEmpty()) "Pessoa nova" else "Buscar ou criar pessoa", aoEnter = { adicionarNova() },
+                erro = when { mesmo == null || mesmo.id in fora -> null; mesmo.arquivada -> "Essa pessoa está arquivada"; else -> "Já está no evento" },
+            )
+            if (termo.isNotEmpty() && mesmo == null) OdBotao("Criar \"${nova.trim()}\" e adicionar", { adicionarNova() }, Modifier.fillMaxWidth(), tipo = OdTipoBotao.Primario, icone = OdIcones.Somar)
+            RotuloCampo("No evento", if (dentro.isEmpty()) null else "Toque para tirar")
+        }
+        if (dentro.isEmpty()) Nota("Ninguém no evento ainda.")
+        for (pid in dentro) LinhaValor(
+            d.nome(pid) + if (pid == d.euId) " (você)" else "", null, null, aoTocar = if (!e.fechado) ({ aoFechar(); aoTirar(pid) }) else null,
+        )
+        OdBotao("Pronto", aoFechar, Modifier.fillMaxWidth(), tipo = OdTipoBotao.Secundario)
     }
 }
 
@@ -343,32 +371,31 @@ fun FormEvento(d: Dados, nav: Nav, id: Long?) {
     val escolhidos = rememberSaveable(saver = listSaver<MutableState<Set<Long>>, Long>({ it.value.toList() }, { mutableStateOf(it.toSet()) })) {
         mutableStateOf(d.participantes[id].orEmpty())
     }
+    val foco = androidx.compose.ui.platform.LocalFocusManager.current
     var salvo by remember { mutableStateOf(false) } // um segundo toque em Salvar não grava de novo
     val candidatos = d.ativas.map { it.id }
-    OdTelaApp(if (original == null) "Novo evento" else "Editar evento", aoVoltar = { nav.voltar() }, toasts = nav.toasts) { p ->
-        OdColuna(p) {
-            CampoTexto(nome, { nome = it }, "Nome do evento", dica = "Ex.: Rolê do shopping")
-            CampoDataHora(dataEv, { dataEv = it }, comHora = false, rotuloVazio = "Hoje")
-            if (original == null) {
-                RotuloCampo("Quem vai?", if (escolhidos.value.isEmpty()) "Ninguém ainda" else "${escolhidos.value.size} pessoas")
-                Chips {
-                    if (candidatos.size > 1) Chip("Todos", candidatos.all { it in escolhidos.value }, {
-                        escolhidos.value = if (candidatos.all { it in escolhidos.value }) emptySet() else candidatos.toSet()
-                    })
-                    for (pid in candidatos) Chip(d.nome(pid), pid in escolhidos.value, {
-                        escolhidos.value = if (pid in escolhidos.value) escolhidos.value - pid else escolhidos.value + pid
-                    })
-                }
-                Nota("Dá para adicionar mais gente depois, inclusive pessoas novas, na tela do evento.")
-            }
-            OdBotao("Salvar", {
-                if (nome.isBlank()) { nav.toasts.mostrar("Dê um nome ao evento.", OdTipoToast.Erro); return@OdBotao }
-                if (salvo) return@OdBotao
-                salvo = true
-                val ev = (original ?: EventoEnt(nome = "", data = 0)).copy(nome = nome.trim(), data = dataEv ?: System.currentTimeMillis())
-                if (original == null) nav.vm.salvarEvento(ev, escolhidos.value) { novo -> nav.trocar(Tela.Evento(novo)) }
-                else { nav.vm.salvarEvento(ev, emptySet()); nav.voltar() }
-            }, Modifier.fillMaxWidth(), tipo = OdTipoBotao.Primario, habilitado = nome.isNotBlank())
+    fun salvar() {
+        if (nome.isBlank()) { nav.toasts.mostrar("Dê um nome ao evento.", OdTipoToast.Erro); return }
+        if (salvo) return
+        salvo = true
+        val ev = (original ?: EventoEnt(nome = "", data = 0)).copy(nome = nome.trim(), data = dataEv ?: System.currentTimeMillis())
+        if (original == null) nav.vm.salvarEvento(ev, escolhidos.value) { novo -> nav.trocar(Tela.Evento(novo)) }
+        else { nav.vm.salvarEvento(ev, emptySet()); nav.voltar() }
+    }
+    TelaFormulario(if (original == null) "Novo evento" else "Editar evento", nav, { salvar() }, habilitado = nome.isNotBlank()) {
+        CampoTexto(nome, { nome = it }, "Nome do evento", dica = "Ex.: Rolê do shopping", focar = original == null, aoEnter = { foco.clearFocus() })
+        if (original == null) {
+            RotuloCampo("Quem vai?", if (escolhidos.value.isEmpty()) "Ninguém ainda" else plural(escolhidos.value.size, "pessoa", "pessoas"))
+            SeletorPessoas(
+                d, nav, candidatos.toSet(), escolhidos.value, null,
+                aoTocar = { pid -> escolhidos.value = if (pid in escolhidos.value) escolhidos.value - pid else escolhidos.value + pid },
+                antes = {
+                    val todos = candidatos.all { it in escolhidos.value }
+                    if (candidatos.size > 1) Chip("Todos", todos, { escolhidos.value = if (todos) emptySet() else candidatos.toSet() })
+                },
+            )
+            Nota("Dá para adicionar mais gente depois, na tela do evento.")
         }
+        CampoDataHora(dataEv, { dataEv = it }, comHora = false, rotuloVazio = "Hoje")
     }
 }

@@ -140,7 +140,7 @@ fun MenuNovo(nav: Nav, eventoId: Long?, aoFechar: () -> Unit) {
 @Composable
 fun CartaoEvento(d: Dados, e: EventoEnt, aoTocar: () -> Unit) {
     val c = OdTema.cores
-    val parts = d.participantes[e.id].orEmpty().sortedWith(d.ordem).map { d.nome(it) }
+    val parts = d.ordenar(d.participantes[e.id].orEmpty()).map { d.nome(it) }
     val naoPagos = d.pendentesDoEvento(e.id)
     OdPainel(Modifier.odClicavel(aoTocar, navega = true)) {
         Row(verticalAlignment = Alignment.CenterVertically) {

@@ -309,6 +309,10 @@ object Contas {
         return avulsos + deEventos
     }
 
+    /** Quanto os gastos já divididos custam para [pessoa]: a soma das partes dela, tenha pagado ou não. */
+    fun parteDe(lancamentos: List<Lancamento>, pessoa: Long, ordem: Ordem): Long =
+        lancamentos.filter { it.tipo == Tipo.GASTO && pessoa in it.participantes }.sumOf { Divisao.partes(it.total, it.modo, it.participantes, ordem)[pessoa] ?: 0L }
+
     /** Movimentos de dentro de um evento. */
     fun doEvento(lancamentos: List<Lancamento>, eventoId: Long, ordem: Ordem): List<Movimento> =
         lancamentos.filter { it.eventoId == eventoId }.flatMap { Divisao.movimentos(it, ordem) }

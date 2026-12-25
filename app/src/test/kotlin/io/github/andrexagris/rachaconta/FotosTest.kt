@@ -21,7 +21,7 @@ class FotosTest : BaseTelas() {
 
     @Test fun eventoAcerto() {
         abrir(Exemplo.cheio); tocar("Churrasco", true); tocar("Acerto"); foto("evento-acerto")
-        tocar("Participantes"); foto("evento-participantes"); tocar("Adicionar participante"); foto("evento-adicionar")
+        tocar("Participantes"); foto("evento-participantes")
     }
 
     @Test fun novoEvento() { abrir(Exemplo.cheio); tocar("Novo lançamento"); tocar("Novo evento"); foto("evento-novo") }

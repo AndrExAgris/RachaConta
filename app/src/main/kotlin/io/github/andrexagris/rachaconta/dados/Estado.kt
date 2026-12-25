@@ -65,6 +65,13 @@ class Dados(
     /** Quanto ainda falta acertar no evento: soma do que os devedores têm a pagar, mais os gastos ainda não pagos. */
     fun pendenteEvento(id: Long) = liqEvento(id).values.filter { it > 0 }.sum() + pendentesDoEvento(id).filter { it.semPagador }.sumOf { it.total }
 
+    /** Quanto o evento custa para mim, e o meu saldo nele (positivo: tenho a receber). */
+    fun minhaParteEvento(id: Long) = Contas.parteDe(doEvento[id].orEmpty(), euId, ordem)
+    fun meuSaldoEvento(id: Long): Long = liqEvento(id)[euId] ?: 0L
+
+    /** "Eu" primeiro, depois em ordem alfabética. */
+    fun ordenar(ids: Collection<Long>): List<Long> = ids.sortedWith { a, b -> if ((a == euId) != (b == euId)) (if (a == euId) -1 else 1) else ordem.compare(a, b) }
+
     fun nome(id: Long): String = porId[id]?.nome ?: "?"
 
     /** Última vez que cada pessoa apareceu num lançamento (para a faixa de chips das recentes). */
@@ -145,9 +152,13 @@ class EstadoApp(app: Application) : AndroidViewModel(app) {
         dados.first { d -> d != null && id in d.eventoPorId && d.participantes[id].orEmpty().containsAll(participantes) }
         depois(id)
     }
-    fun adicionarParticipante(eventoId: Long, pessoaId: Long) = rodar { dao.inserirParticipantes(listOf(ParticipanteEventoEnt(eventoId, pessoaId))) }
+    fun adicionarParticipante(eventoId: Long, vararg pessoas: Long) = rodar { dao.inserirParticipantes(pessoas.map { ParticipanteEventoEnt(eventoId, it) }) }
     fun tirarParticipante(eventoId: Long, pessoaId: Long) = rodar { dao.tirarParticipante(eventoId, pessoaId) }
     fun apagarEvento(id: Long) = rodar { dao.apagarEvento(id) }
+    /** Desfaz o apagar: devolve o evento como estava em [d], com participantes, lançamentos e linhas na conta geral. */
+    fun restaurarEvento(d: Dados, e: EventoEnt) = rodar {
+        dao.restaurarEvento(e, d.participantes[e.id].orEmpty().map { ParticipanteEventoEnt(e.id, it) }, d.completos.values.filter { it.l.eventoId == e.id }, d.linhas.filter { it.eventoId == e.id })
+    }
 
     /** Fecha o evento levando o saldo que sobrou para a conta geral. Devolve as linhas (vazio = todos acertaram). */
     fun fecharEvento(d: Dados, e: EventoEnt): List<LinhaEvento> {
