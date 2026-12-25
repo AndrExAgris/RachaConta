@@ -1,5 +1,6 @@
 package io.github.andrexagris.rachaconta.ui
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -43,15 +44,15 @@ fun FormPagamentoOuDivida(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?,
     val ol = original?.l
     val pagador = original?.pagadores?.firstOrNull()?.pessoaId
     val participante = original?.participacoes?.firstOrNull()?.pessoaId
-    var digitos by remember { mutableStateOf(ol?.total?.toString() ?: "") }
+    var digitos by rememberSaveable { mutableStateOf(ol?.total?.toString() ?: "") }
     // primeira = quem pagou (pagamento) ou quem deve (dívida); segunda = para quem
-    var primeira by remember { mutableStateOf(if (divida) participante else pagador) }
-    var segunda by remember { mutableStateOf(if (divida) pagador else participante) }
-    var descricao by remember { mutableStateOf(ol?.titulo?.takeIf { divida && it != "Dívida" } ?: "") }
-    var dataHora by remember { mutableStateOf(ol?.dataHora) }
-    var eventoId by remember { mutableStateOf(ol?.eventoId ?: eventoIdInicial) }
-    var escolherEvento by remember { mutableStateOf(false) }
-    var confirmarApagar by remember { mutableStateOf(false) }
+    var primeira by rememberSaveable { mutableStateOf(if (divida) participante else pagador) }
+    var segunda by rememberSaveable { mutableStateOf(if (divida) pagador else participante) }
+    var descricao by rememberSaveable { mutableStateOf(ol?.titulo?.takeIf { divida && it != "Dívida" } ?: "") }
+    var dataHora by rememberSaveable { mutableStateOf(ol?.dataHora) }
+    var eventoId by rememberSaveable { mutableStateOf(ol?.eventoId ?: eventoIdInicial) }
+    var escolherEvento by rememberSaveable { mutableStateOf(false) }
+    var confirmarApagar by rememberSaveable { mutableStateOf(false) }
     val focoValor = remember { FocusRequester() }
 
     val total = digitosParaCentavos(digitos)

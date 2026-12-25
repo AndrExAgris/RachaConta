@@ -8,6 +8,7 @@ Como retomar: ler esta tabela, `git log`, e seguir no próximo ciclo. Fotos de c
 | Ciclo | Área | O que mudou |
 |---|---|---|
 | base | testes | Testes de tela com Robolectric e Roborazzi: abrem o app inteiro com o banco de verdade |
+| 1 | início e navegação | Formulário e telas abertas sobrevivem a girar a tela e a o sistema encerrar o app; voltar mantém rolagem, aba e filtros; transição curta entre telas; evento novo não volta mais sozinho ao início |
 
 ## Decisões conservadoras (para o André rever)
 
@@ -17,4 +18,4 @@ Como retomar: ler esta tabela, `git log`, e seguir no próximo ciclo. Fotos de c
 
 ## Próxima área
 
-Ciclo 1: início e navegação (perder o formulário ao girar a tela ou trocar de app; voltar perde a rolagem e a aba).
+Ciclo 2: dados e fluidez (fotografia única do banco, cálculo fora da linha da interface, salvar em dobro).

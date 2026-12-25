@@ -1,5 +1,7 @@
 package io.github.andrexagris.rachaconta.ui
 
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -56,7 +58,7 @@ import io.github.andrexagris.rachaconta.logica.Transferencia
 
 @Composable
 fun TelaEvento(d: Dados, nav: Nav, id: Long) {
-    val e = d.eventoPorId[id] ?: run { nav.voltar(); return }
+    val e = d.eventoPorId[id] ?: run { SairDaTela(nav, Tela.Evento(id)); return }
     var aba by rememberSaveable { mutableStateOf("lancamentos") }
     var menu by remember { mutableStateOf(false) }
     var dialogo by remember { mutableStateOf<String?>(null) }
@@ -289,9 +291,11 @@ private fun ListaAcerto(
 @Composable
 fun FormEvento(d: Dados, nav: Nav, id: Long?) {
     val original = id?.let { d.eventoPorId[it] }
-    var nome by remember { mutableStateOf(original?.nome ?: "") }
-    var dataEv by remember { mutableStateOf(original?.data) }
-    val escolhidos = remember { mutableStateOf(d.participantes[id].orEmpty()) }
+    var nome by rememberSaveable { mutableStateOf(original?.nome ?: "") }
+    var dataEv by rememberSaveable { mutableStateOf(original?.data) }
+    val escolhidos = rememberSaveable(saver = listSaver<MutableState<Set<Long>>, Long>({ it.value.toList() }, { mutableStateOf(it.toSet()) })) {
+        mutableStateOf(d.participantes[id].orEmpty())
+    }
     val candidatos = d.ativas.map { it.id }
     OdTelaApp(if (original == null) "Novo evento" else "Editar evento", aoVoltar = { nav.voltar() }, toasts = nav.toasts) { p ->
         OdColuna(p) {

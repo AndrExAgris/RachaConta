@@ -20,6 +20,7 @@ import io.github.andrexagris.rachaconta.logica.Transferencia
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
@@ -122,6 +123,8 @@ class EstadoApp(app: Application) : AndroidViewModel(app) {
     fun salvarEvento(e: EventoEnt, participantes: Set<Long>, depois: (Long) -> Unit = {}) = rodar {
         val id = dao.salvarEvento(e).let { if (e.id != 0L) e.id else it }
         dao.inserirParticipantes(participantes.map { ParticipanteEventoEnt(id, it) })
+        // A tela do evento precisa encontrá-lo nos dados: sem esperar, ela abria antes e voltava sozinha para o início.
+        dados.first { d -> d != null && id in d.eventoPorId && d.participantes[id].orEmpty().containsAll(participantes) }
         depois(id)
     }
     fun adicionarParticipante(eventoId: Long, pessoaId: Long) = rodar { dao.inserirParticipantes(listOf(ParticipanteEventoEnt(eventoId, pessoaId))) }

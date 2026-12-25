@@ -361,6 +361,12 @@ fun BarraProporcao(esquerda: Long, direita: Long, corEsquerda: Color, corDireita
     }
 }
 
+/** Guarda um mapa pessoa → texto (o que foi digitado num formulário) quando a tela gira ou o sistema encerra o app. */
+val salvarMapa = androidx.compose.runtime.saveable.listSaver<androidx.compose.runtime.snapshots.SnapshotStateMap<Long, String>, String>(
+    save = { m -> m.flatMap { listOf(it.key.toString(), it.value) } },
+    restore = { l -> androidx.compose.runtime.mutableStateMapOf<Long, String>().apply { l.chunked(2).forEach { (k, v) -> put(k.toLong(), v) } } },
+)
+
 @Composable
 fun Espaco() = Spacer(Modifier.height(OdEspacos.e2))
 

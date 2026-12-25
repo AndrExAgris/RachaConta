@@ -1,5 +1,6 @@
 package io.github.andrexagris.rachaconta.ui
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -56,21 +57,21 @@ import io.github.andrexagris.rachaconta.logica.Tipo
 fun FormGasto(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?) {
     val original = id?.let { d.completos[it] }
     val ol = original?.l
-    var digitos by remember { mutableStateOf(ol?.total?.toString() ?: "") }
-    var titulo by remember { mutableStateOf(ol?.titulo ?: "") }
-    val pagadores: SnapshotStateMap<Long, String> = remember {
+    var digitos by rememberSaveable { mutableStateOf(ol?.total?.toString() ?: "") }
+    var titulo by rememberSaveable { mutableStateOf(ol?.titulo ?: "") }
+    val pagadores: SnapshotStateMap<Long, String> = rememberSaveable(saver = salvarMapa) {
         mutableStateMapOf<Long, String>().apply { original?.pagadores?.forEach { put(it.pessoaId, it.centavos.toString()) } }
     }
-    var variosPagadores by remember { mutableStateOf((original?.pagadores?.size ?: 0) > 1) }
-    var modo by remember { mutableStateOf(ol?.let { ModoDivisao.valueOf(it.modo) } ?: ModoDivisao.IGUAL) }
+    var variosPagadores by rememberSaveable { mutableStateOf((original?.pagadores?.size ?: 0) > 1) }
+    var modo by rememberSaveable { mutableStateOf(ol?.let { ModoDivisao.valueOf(it.modo) } ?: ModoDivisao.IGUAL) }
     // Valor de cada participante: centavos (Valores) ou peso (Partes); no modo Igual, só a presença conta.
-    val entre: SnapshotStateMap<Long, String> = remember {
+    val entre: SnapshotStateMap<Long, String> = rememberSaveable(saver = salvarMapa) {
         mutableStateMapOf<Long, String>().apply { original?.participacoes?.forEach { put(it.pessoaId, it.valor.toString()) } }
     }
-    var dataHora by remember { mutableStateOf(ol?.dataHora) }
-    var eventoId by remember { mutableStateOf(ol?.eventoId ?: eventoIdInicial) }
-    var escolherEvento by remember { mutableStateOf(false) }
-    var confirmarApagar by remember { mutableStateOf(false) }
+    var dataHora by rememberSaveable { mutableStateOf(ol?.dataHora) }
+    var eventoId by rememberSaveable { mutableStateOf(ol?.eventoId ?: eventoIdInicial) }
+    var escolherEvento by rememberSaveable { mutableStateOf(false) }
+    var confirmarApagar by rememberSaveable { mutableStateOf(false) }
     val focoValor = remember { FocusRequester() }
 
     val total = digitosParaCentavos(digitos)

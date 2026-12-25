@@ -1,5 +1,6 @@
 package io.github.andrexagris.rachaconta.ui
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -57,7 +58,7 @@ import io.github.andrexagris.rachaconta.logica.SaldoPar
 
 @Composable
 fun TelaPessoas(d: Dados, nav: Nav, barra: @Composable () -> Unit) {
-    var verArquivadas by remember { mutableStateOf(false) }
+    var verArquivadas by rememberSaveable { mutableStateOf(false) }
     val arquivadas = d.pessoas.filter { it.arquivada }.sortedWith { a, b -> d.ordem.compare(a.id, b.id) }
     OdTelaApp(
         "Pessoas", toasts = nav.toasts, barraInferior = barra,
@@ -93,13 +94,13 @@ private fun LinhaPessoa(d: Dados, pe: PessoaEnt, aoTocar: () -> Unit) {
 
 @Composable
 fun TelaPessoa(d: Dados, nav: Nav, id: Long) {
-    val pe = d.porId[id] ?: run { nav.voltar(); return }
+    val pe = d.porId[id] ?: run { SairDaTela(nav, Tela.Pessoa(id)); return }
     val contexto = LocalContext.current
     val deve = d.paresGeral.filter { it.devedor == id }
     val devem = d.paresGeral.filter { it.credor == id }
     val saldo = d.liqGeral[id] ?: 0L
     var dialogo by remember { mutableStateOf<String?>(null) }
-    var cobrar by remember { mutableStateOf(false) }
+    var cobrar by rememberSaveable { mutableStateOf(false) }
     // Eu cobro esta pessoa quando ela me deve.
     val meDeve = d.paresGeral.firstOrNull { it.devedor == id && it.credor == d.euId }
 
@@ -285,9 +286,9 @@ private class EscolherContato : ActivityResultContract<Unit, Uri?>() {
 fun FormPessoa(d: Dados, nav: Nav, id: Long?) {
     val original = id?.let { d.porId[it] }
     val contexto = LocalContext.current
-    var nome by remember { mutableStateOf(original?.nome ?: "") }
-    var apelido by remember { mutableStateOf(original?.apelido ?: "") }
-    var telefone by remember { mutableStateOf(original?.telefone ?: "") }
+    var nome by rememberSaveable { mutableStateOf(original?.nome ?: "") }
+    var apelido by rememberSaveable { mutableStateOf(original?.apelido ?: "") }
+    var telefone by rememberSaveable { mutableStateOf(original?.telefone ?: "") }
     val repetido = nome.isNotBlank() && d.pessoas.any { it.id != id && it.nome.trim().equals(nome.trim(), ignoreCase = true) }
     val contato = rememberLauncherForActivityResult(EscolherContato()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -339,8 +340,8 @@ fun FormPessoa(d: Dados, nav: Nav, id: Long?) {
  */
 @Composable
 fun TelaChavePix(d: Dados, nav: Nav, voltarCobrando: Long?) {
-    val eu = d.eu ?: run { nav.voltar(); return }
-    var chave by remember { mutableStateOf(eu.pix ?: "") }
+    val eu = d.eu ?: return
+    var chave by rememberSaveable { mutableStateOf(eu.pix ?: "") }
     fun salvar() {
         val nova = chave.trim().ifEmpty { null }
         nav.vm.salvarPessoa(eu.copy(pix = nova))

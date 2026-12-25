@@ -1,20 +1,32 @@
 package io.github.andrexagris.rachaconta.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -22,37 +34,64 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.andrexagris.opendesign.OdBarraInferior
 import io.github.andrexagris.opendesign.OdDestino
 import io.github.andrexagris.opendesign.OdIcones
+import io.github.andrexagris.opendesign.OdMovimento
 import io.github.andrexagris.opendesign.OdPreferencias
 import io.github.andrexagris.opendesign.OdTema
 import io.github.andrexagris.opendesign.OdToasts
 import io.github.andrexagris.opendesign.rememberOdToasts
 import io.github.andrexagris.rachaconta.dados.Dados
 import io.github.andrexagris.rachaconta.dados.EstadoApp
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
-/** As telas que abrem por cima das abas. */
+/** As telas que abrem por cima das abas. Serializáveis: a pilha sobrevive a girar a tela e a o sistema encerrar o app. */
+@Serializable
 sealed interface Tela {
-    data class Pessoa(val id: Long) : Tela
-    data class FormPessoa(val id: Long?) : Tela
-    data class FormGasto(val id: Long?, val eventoId: Long?) : Tela
-    data class FormPagamento(val id: Long?, val eventoId: Long?) : Tela
-    data class FormDivida(val id: Long?, val eventoId: Long?) : Tela
-    data class FormEvento(val id: Long?) : Tela
-    data class Evento(val id: Long) : Tela
-    data object AcertoGeral : Tela
-    data object Historico : Tela
+    @Serializable data class Pessoa(val id: Long) : Tela
+    @Serializable data class FormPessoa(val id: Long?) : Tela
+    @Serializable data class FormGasto(val id: Long?, val eventoId: Long?) : Tela
+    @Serializable data class FormPagamento(val id: Long?, val eventoId: Long?) : Tela
+    @Serializable data class FormDivida(val id: Long?, val eventoId: Long?) : Tela
+    @Serializable data class FormEvento(val id: Long?) : Tela
+    @Serializable data class Evento(val id: Long) : Tela
+    @Serializable data object AcertoGeral : Tela
+    @Serializable data object Historico : Tela
     /** Campo "Minha chave Pix". [voltarCobrando]: ao salvar, reabre o Cobrar desta pessoa. */
-    data class ChavePix(val voltarCobrando: Long? = null) : Tela
+    @Serializable data class ChavePix(val voltarCobrando: Long? = null) : Tela
 }
+
+private val salvarPilha = listSaver<SnapshotStateList<Tela>, String>(
+    save = { p -> p.map { Json.encodeToString(Tela.serializer(), it) } },
+    restore = { l -> mutableStateListOf<Tela>().apply { l.forEach { add(Json.decodeFromString(Tela.serializer(), it)) } } },
+)
 
 /** O que as telas precisam para navegar e avisar. */
 class Nav(val pilha: MutableList<Tela>, val toasts: OdToasts, val vm: EstadoApp) {
+    /** Chamado quando uma tela sai da pilha: o que ela guardava (texto digitado, rolagem) é esquecido. */
+    var aoSair: (chave: String) -> Unit = {}
     fun abrir(t: Tela) { pilha.add(t) }
-    fun voltar() { if (pilha.isNotEmpty()) pilha.removeAt(pilha.lastIndex) }
+    fun voltar() {
+        if (pilha.isEmpty()) return
+        val chave = chaveDaTela(pilha.lastIndex, pilha.last())
+        pilha.removeAt(pilha.lastIndex)
+        aoSair(chave)
+    }
+    /** Volta só se [t] ainda é a tela da frente (dois toques rápidos, ou a tela que já está saindo, não voltam em dobro). */
+    fun voltarDe(t: Tela) { if (pilha.lastOrNull() == t) voltar() }
     /** Troca a tela atual por outra (ex.: criar evento e já abrir o evento). */
     fun trocar(t: Tela) { voltar(); abrir(t) }
     /** Pessoa cuja folha de Cobrar deve reabrir ao voltar (depois de cadastrar a chave Pix). */
     var reabrirCobrar: Long? = null
 }
+
+private fun chaveDaTela(posicao: Int, t: Tela) = "$posicao:$t"
+
+/** O que está na frente: uma tela da pilha ou, com ela vazia, uma aba. */
+private data class NaFrente(val chave: String, val profundidade: Int, val tela: Tela?, val aba: String)
+
+/** A tela mostra algo que não existe mais (pessoa ou evento apagado): sai dela, se ainda for a da frente. */
+@Composable
+fun SairDaTela(nav: Nav, t: Tela) { LaunchedEffect(t) { nav.voltarDe(t) } }
 
 @Composable
 fun App(prefs: OdPreferencias, aoMudarPrefs: (OdPreferencias) -> Unit) {
@@ -60,29 +99,46 @@ fun App(prefs: OdPreferencias, aoMudarPrefs: (OdPreferencias) -> Unit) {
     val dados by vm.dados.collectAsStateWithLifecycle()
     var aba by rememberSaveable { mutableStateOf("inicio") }
     val toasts = rememberOdToasts()
-    val pilha = remember { mutableStateListOf<Tela>() }
+    val pilha = rememberSaveable(saver = salvarPilha) { mutableStateListOf() }
+    // Guarda o estado de cada tela coberta por outra: ao voltar, a rolagem, a aba e os filtros continuam onde estavam.
+    val guardado = rememberSaveableStateHolder()
     val nav = remember { Nav(pilha, toasts, vm) }
+    nav.aoSair = guardado::removeState
     BackHandler(enabled = pilha.isNotEmpty()) { nav.voltar() }
     BackHandler(enabled = pilha.isEmpty() && aba != "inicio") { aba = "inicio" }
     val areasDeCampo = remember { AreasDeCampo() }
     val foco = LocalFocusManager.current
     val teclado = LocalSoftwareKeyboardController.current
-    Box(Modifier.fillMaxSize().imePadding().fecharTecladoAoTocarFora(areasDeCampo) { foco.clearFocus(); teclado?.hide() }) {
-        CompositionLocalProvider(LocalAreasDeCampo provides areasDeCampo) { Conteudo(prefs, aoMudarPrefs, vm, dados, aba, { aba = it }, pilha, nav) }
+    Box(
+        Modifier.fillMaxSize().background(OdTema.cores.fundo).imePadding()
+            .fecharTecladoAoTocarFora(areasDeCampo) { foco.clearFocus(); teclado?.hide() },
+    ) {
+        CompositionLocalProvider(LocalAreasDeCampo provides areasDeCampo) {
+            val d = dados
+            if (d == null || d.eu == null) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = OdTema.cores.primaria.cor) }
+                return@CompositionLocalProvider
+            }
+            val t = pilha.lastOrNull()
+            val frente = NaFrente(if (t == null) "aba:$aba" else chaveDaTela(pilha.lastIndex, t), pilha.size, t, aba)
+            val ms = OdTema.duracao(OdMovimento.duracao)
+            AnimatedContent(
+                frente, Modifier.fillMaxSize(), contentKey = { it.chave }, label = "tela",
+                transitionSpec = {
+                    // Entrar vem da direita, voltar vem da esquerda; entre abas, só o esmaecer.
+                    val lado = targetState.profundidade.compareTo(initialState.profundidade)
+                    (fadeIn(tween(ms)) + slideInHorizontally(tween(ms)) { lado * it / 12 }) togetherWith
+                        (fadeOut(tween(ms / 2)) + slideOutHorizontally(tween(ms)) { -lado * it / 12 })
+                },
+            ) { f -> guardado.SaveableStateProvider(f.chave) { Conteudo(prefs, aoMudarPrefs, d, f.tela, f.aba, { aba = it }, nav) } }
+        }
     }
 }
 
 @Composable
 private fun Conteudo(
-    prefs: OdPreferencias, aoMudarPrefs: (OdPreferencias) -> Unit, vm: EstadoApp, dados: Dados?,
-    aba: String, mudarAba: (String) -> Unit, pilha: List<Tela>, nav: Nav,
+    prefs: OdPreferencias, aoMudarPrefs: (OdPreferencias) -> Unit, d: Dados, tela: Tela?, aba: String, mudarAba: (String) -> Unit, nav: Nav,
 ) {
-
-    val d = dados
-    if (d == null || d.eu == null) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = OdTema.cores.primaria.cor) }
-        return
-    }
     val barra = @Composable {
         OdBarraInferior(
             listOf(
@@ -93,20 +149,20 @@ private fun Conteudo(
             aba, mudarAba,
         )
     }
-    when (val t = pilha.lastOrNull()) {
+    when (tela) {
         null -> when (aba) {
             "mais" -> TelaMais(d, prefs, aoMudarPrefs, nav, barra)
             "pessoas" -> TelaPessoas(d, nav, barra)
             else -> TelaInicio(d, nav, barra)
         }
-        is Tela.Pessoa -> TelaPessoa(d, nav, t.id)
-        is Tela.FormPessoa -> FormPessoa(d, nav, t.id)
-        is Tela.ChavePix -> TelaChavePix(d, nav, t.voltarCobrando)
-        is Tela.FormGasto -> FormGasto(d, nav, t.id, t.eventoId)
-        is Tela.FormPagamento -> FormPagamentoOuDivida(d, nav, t.id, t.eventoId, divida = false)
-        is Tela.FormDivida -> FormPagamentoOuDivida(d, nav, t.id, t.eventoId, divida = true)
-        is Tela.FormEvento -> FormEvento(d, nav, t.id)
-        is Tela.Evento -> TelaEvento(d, nav, t.id)
+        is Tela.Pessoa -> TelaPessoa(d, nav, tela.id)
+        is Tela.FormPessoa -> FormPessoa(d, nav, tela.id)
+        is Tela.ChavePix -> TelaChavePix(d, nav, tela.voltarCobrando)
+        is Tela.FormGasto -> FormGasto(d, nav, tela.id, tela.eventoId)
+        is Tela.FormPagamento -> FormPagamentoOuDivida(d, nav, tela.id, tela.eventoId, divida = false)
+        is Tela.FormDivida -> FormPagamentoOuDivida(d, nav, tela.id, tela.eventoId, divida = true)
+        is Tela.FormEvento -> FormEvento(d, nav, tela.id)
+        is Tela.Evento -> TelaEvento(d, nav, tela.id)
         Tela.AcertoGeral -> TelaAcertoGeral(d, nav)
         Tela.Historico -> TelaHistorico(d, nav)
     }
