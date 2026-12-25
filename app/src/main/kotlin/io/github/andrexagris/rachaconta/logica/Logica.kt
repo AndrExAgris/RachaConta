@@ -91,6 +91,17 @@ object Divisao {
         }
     }
 
+    /**
+     * Completa uma divisão por valores: o que falta para o [total] é dividido igualmente entre quem ainda está em branco
+     * (zero). Quem já tem valor não muda. Sem ninguém em branco, ou se já passou do total, devolve como está.
+     */
+    fun completar(total: Long, valores: Map<Long, Long>, ordem: Ordem): Map<Long, Long> {
+        val vazios = valores.filterValues { it == 0L }
+        val falta = total - valores.values.sum()
+        if (vazios.isEmpty() || falta <= 0) return valores
+        return valores + partes(falta, ModoDivisao.IGUAL, vazios, ordem)
+    }
+
     /** Quem recebe o centavo que sobra, ou null se a divisão fecha exata (para a prévia mostrar). */
     fun quemFicaComOResto(total: Long, modo: ModoDivisao, participantes: Map<Long, Long>, ordem: Ordem): Long? {
         if (participantes.isEmpty() || modo == ModoDivisao.VALORES) return null

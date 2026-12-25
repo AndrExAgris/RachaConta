@@ -51,6 +51,27 @@ object Selecao {
     }
 
     /**
+     * Títulos já usados em gastos, para não digitar de novo: os que começam (ou têm palavra que começa) com [termo], do
+     * mais repetido entre os últimos gastos para o menos, e o mais recente no empate. Igual ao já digitado não aparece.
+     */
+    fun titulos(lancamentos: List<Lancamento>, termo: String, limite: Int = 4, ultimos: Int = 60): List<String> {
+        val t = normalizar(termo)
+        return lancamentos.filter { it.tipo == Tipo.GASTO }.sortedByDescending { it.id }.take(ultimos)
+            .groupBy { normalizar(it.titulo) }
+            .filterKeys { k -> k.isNotEmpty() && k != t && (t.isEmpty() || k.startsWith(t) || k.split(' ').any { it.startsWith(t) }) }
+            .values.sortedWith(compareByDescending<List<Lancamento>> { it.size }.thenByDescending { it.first().id })
+            .take(limite).map { it.first().titulo }
+    }
+
+    /**
+     * O último gasto (do mesmo evento, ou fora de evento) dividido entre duas pessoas ou mais, todas ainda disponíveis:
+     * serve para repetir o mesmo grupo com um toque.
+     */
+    fun ultimoGrupo(lancamentos: List<Lancamento>, eventoId: Long?, candidatos: Collection<Long>): Lancamento? =
+        lancamentos.filter { it.tipo == Tipo.GASTO && it.eventoId == eventoId && it.participantes.size > 1 && candidatos.containsAll(it.participantes.keys) }
+            .maxByOrNull { it.id }
+
+    /**
      * Busca por nome ou apelido, sem acento e sem diferenciar maiúsculas, só entre os [candidatos] (no evento, os
      * participantes). Quem começa com o termo vem antes de quem só o contém. Se nenhuma pessoa (nem fora dos candidatos)
      * tem exatamente o nome digitado, oferece criar; se tem e ela está fora dos candidatos e ativa, oferece trazer.

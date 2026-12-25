@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.andrexagris.opendesign.OdBotao
 import io.github.andrexagris.opendesign.OdBotaoIcone
@@ -133,6 +134,11 @@ fun FormGasto(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?) {
             if (!editavel) Nota("Este gasto é de um evento fechado. Reabra o evento para editar.", OdTema.cores.aviso.texto)
             // 1. Título no topo, com o teclado normal já aberto num gasto novo; Enter passa para o valor.
             CampoTexto(titulo, { titulo = it }, "Título", dica = "Ex.: Uber, açaí, mercado", focar = ol == null, aoEnter = { focoValor.requestFocus() })
+            // Títulos de sempre, a um toque; o foco vai direto para o valor.
+            if (ol == null && total == 0L) {
+                val sugestoes = remember(titulo, d) { Selecao.titulos(d.lancamentos, titulo) }
+                if (sugestoes.isNotEmpty()) Chips { for (t in sugestoes) Chip(t, false, { titulo = t; focoValor.requestFocus() }) }
+            }
             // 2. Valor grande, com o teclado numérico.
             CampoCentavos(digitos, { digitos = it }, Modifier.fillMaxWidth(), grande = true, foco = focoValor)
 
@@ -164,7 +170,7 @@ fun FormGasto(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?) {
                             Text(d.nome(pid), style = OdTema.tipografia.ui, modifier = Modifier.weight(1f))
                             CampoCentavos(pagadores[pid] ?: "", { pagadores[pid] = it })
                         }
-                        FaltaOuSobra(total, soma)
+                        FaltaOuSobra(total, soma, completarValores(d, total, pagadores))
                     }
 
                     // 4. Dividir entre: começa sem ninguém; "Todos" marca todos de uma vez.
@@ -175,6 +181,10 @@ fun FormGasto(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?) {
                         antes = {
                             // "Todos" só quando faz sentido marcar todo mundo: no evento, ou com poucas pessoas.
                             val todos = candidatos
+                            // O mesmo grupo do último gasto, com um toque.
+                            if (entre.isEmpty()) Selecao.ultimoGrupo(d.lancamentos, eventoId, candidatos)?.takeIf { it.id != id && it.participantes.size < todos.size }?.let { u ->
+                                Chip("Mesmos de ${u.titulo}", false, { u.participantes.keys.forEach { entre[it] = valorInicial(modo) } })
+                            }
                             if (todos.size > 1 && (evento != null || todos.size <= Selecao.TAMANHO_FAIXA))
                                 Chip(if (evento != null) "Todos do evento" else "Todos", todos.all { it in entre }, {
                                     if (todos.all { it in entre }) entre.clear() else todos.forEach { if (it !in entre) entre[it] = valorInicial(modo) }
@@ -240,10 +250,18 @@ fun apagarComDesfazer(nav: Nav, c: LancamentoCompleto) {
     nav.toasts.mostrar("$nome apagado.", OdTipoToast.Info, acao = "Desfazer", aoAgir = { nav.vm.salvarLancamento(c) })
 }
 
+/** Ação "dividir o que falta" entre quem está em branco, ou null se não há o que completar. */
+private fun completarValores(d: Dados, total: Long, valores: SnapshotStateMap<Long, String>): (() -> Unit)? {
+    val v = valores.mapValues { digitosParaCentavos(it.value) }
+    if (v.values.none { it == 0L } || v.values.sum() >= total) return null
+    return { Divisao.completar(total, v, d.ordem).forEach { (p, c) -> if (c > 0) valores[p] = c.toString() } }
+}
+
 @Composable
-fun FaltaOuSobra(total: Long, soma: Long) {
+fun FaltaOuSobra(total: Long, soma: Long, completar: (() -> Unit)? = null) {
     val dif = total - soma
-    Nota(
+    if (completar != null) OdBotao("Dividir os ${reais(dif)} que faltam", completar, Modifier.fillMaxWidth())
+    else Nota(
         when {
             dif > 0 -> "Falta ${reais(dif)} para chegar ao total."
             dif < 0 -> "Passou ${reais(-dif)} do total."
@@ -259,7 +277,7 @@ private fun Previa(d: Dados, total: Long, modo: ModoDivisao, entre: SnapshotStat
     val partes = Divisao.partes(total, modo, v, d.ordem)
     val resto = Divisao.quemFicaComOResto(total, modo, v, d.ordem)
     OdPainel(titulo = "Parte de cada um") {
-        for (pid in entre.keys.sortedWith(d.ordem)) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().height(44.dp)) {
+        for (pid in entre.keys.sortedWith(d.ordem)) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
             Column(Modifier.weight(1f)) {
                 Text(d.nome(pid), style = OdTema.tipografia.ui)
                 if (pid == resto) Nota("fica com o centavo que sobra")
@@ -269,7 +287,7 @@ private fun Previa(d: Dados, total: Long, modo: ModoDivisao, entre: SnapshotStat
                 ModoDivisao.PARTES -> {
                     val peso = entre[pid]?.toLongOrNull() ?: 0
                     OdBotaoPasso(OdIcones.Subtrair, "Menos uma parte para ${d.nome(pid)}", { if (peso > 0) entre[pid] = (peso - 1).toString() }, habilitado = peso > 0)
-                    Text("$peso×", style = OdTema.tipografia.uiMedio, modifier = Modifier.width(36.dp))
+                    Text("$peso×", style = OdTema.tipografia.uiMedio, modifier = Modifier.width(36.dp), textAlign = TextAlign.Center)
                     OdBotaoPasso(OdIcones.Somar, "Mais uma parte para ${d.nome(pid)}", { entre[pid] = (peso + 1).toString() })
                     Spacer(Modifier.width(8.dp))
                     Text(reais(partes[pid] ?: 0), style = OdTema.tipografia.uiMedio.copy(fontWeight = FontWeight.SemiBold))
@@ -277,7 +295,7 @@ private fun Previa(d: Dados, total: Long, modo: ModoDivisao, entre: SnapshotStat
                 ModoDivisao.IGUAL -> Text(reais(partes[pid] ?: 0), style = OdTema.tipografia.uiMedio.copy(fontWeight = FontWeight.SemiBold))
             }
         }
-        if (modo == ModoDivisao.VALORES) FaltaOuSobra(total, v.values.sum())
+        if (modo == ModoDivisao.VALORES) FaltaOuSobra(total, v.values.sum(), completarValores(d, total, entre))
     }
 }
 
