@@ -16,8 +16,8 @@ Como retomar: ver a tabela e o `git log`. Testes: `./gradlew testDebugUnitTest`.
 | Mandar rolê por arquivo e importar cópia | feito |
 | Rodízio do centavo, gravado no gasto | feito |
 | Remover o campo "canal" (migração 2 para 3) | feito |
-| Rodadas de autocrítica 1 a 5 | a fazer |
-| Entrega 0.6.0 | a fazer |
+| Rodadas de autocrítica 1 a 5 | feito |
+| Entrega 0.6.0 | tag `v0.6.0`, publicada pelo GitHub Actions |
 
 ### Como ficou por dentro
 
@@ -69,6 +69,12 @@ Medido no servidor, não num celular, com 5.000 gastos e 200 fotos (`DesempenhoT
 - Memória: as fotos do backup passam direto de arquivo para arquivo; a imagem do rolê tem no máximo 14.000 pontos de altura (perto de 30 MB); a foto é lida já reduzida.
 - Bateria: uma conferência por dia, só com o lembrete ligado. Os recorrentes não acordam o celular.
 - APK sem assinatura: 4.051.391 bytes, contra 3.951.571 da versão anterior (mais 100 KB). Nenhuma biblioteca nova.
+
+### Rodada 5: revisão final
+
+- Saíram três funções sem uso (`motivosDoPar`, `paresEvento`, `Espaco`) e os imports que sobravam.
+- Entrou um teste do começo ao fim como pessoa nova: app vazio, pessoas, rolê, gasto com observação, arquivo, e a importação num celular vazio, com o mesmo saldo para cada pessoa.
+- Conferidos os textos do app, README, notas, CLAUDE.md, PLANO.md, PENDENCIAS.md e os créditos.
 
 # Histórico: 15 ciclos de crítica e melhoria (versão 0.5.0)
 

@@ -67,7 +67,6 @@ class Dados(
     /** Faz de uma vez as contas que as telas principais usam. */
     fun preparar() { paresGeral; liqGeral; recencia; paraBusca; eventosAbertos.forEach { movEvento(it.id) } }
 
-    fun paresEvento(id: Long) = Saldos.pares(movEvento(id), ordem)
     fun liqEvento(id: Long) = Saldos.liquidos(movEvento(id))
     fun lancamentosDoEvento(id: Long) = doEvento[id].orEmpty().sortedByDescending { it.dataHora }
     fun pendentesDoEvento(id: Long) = Contas.pendentesDoEvento(doEvento[id].orEmpty(), id)

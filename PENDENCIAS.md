@@ -33,4 +33,3 @@ Componentes criados no próprio app (em `app/.../ui/Comum.kt`) seguindo as regra
 ## Cobrar (v0.4.0)
 
 - SMS não tem botão próprio: vai pela folha de compartilhar do Android.
-- O Open Design não tem ícone de compartilhar; o botão "Compartilhar…" vai sem ícone. Candidato a ícone novo.

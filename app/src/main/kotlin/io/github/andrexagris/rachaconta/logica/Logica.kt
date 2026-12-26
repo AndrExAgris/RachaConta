@@ -196,14 +196,6 @@ object Saldos {
         return saida.sortedWith(compareBy<SaldoPar, Long>(ordem) { it.devedor }.thenBy(ordem) { it.credor })
     }
 
-    /** Todos os motivos de um par (mesmo que o saldo final dê zero), do ponto de vista de [devedor] → [credor]. */
-    fun motivosDoPar(movimentos: List<Movimento>, devedor: Long, credor: Long): List<Motivo> =
-        movimentos.filter { (it.devedor == devedor && it.credor == credor) || (it.devedor == credor && it.credor == devedor) }
-            .groupBy { it.origem }
-            .map { (o, ms) -> Motivo(o, ms.sumOf { if (it.devedor == devedor) it.centavos else -it.centavos }) }
-            .filter { it.centavos != 0L }
-            .sortedByDescending { it.origem.data }
-
     /**
      * Desde quando existe o que ainda se deve neste saldo: pagamentos e descontos abatem primeiro o mais antigo, então o
      * que resta são os motivos mais novos até completar o valor.

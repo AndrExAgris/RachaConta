@@ -13,8 +13,8 @@ android {
         applicationId = "io.github.andrexagris.rachaconta"
         minSdk = 26
         targetSdk = 37
-        versionCode = 6
-        versionName = "0.5.0"
+        versionCode = 7
+        versionName = "0.6.0"
     }
 
     // Assinatura de release: o workflow do GitHub Actions passa o keystore e as senhas por variáveis de ambiente.

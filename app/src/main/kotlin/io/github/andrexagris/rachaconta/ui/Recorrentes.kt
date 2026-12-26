@@ -18,7 +18,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.andrexagris.opendesign.OdAjuda
-import io.github.andrexagris.opendesign.OdBotao
 import io.github.andrexagris.opendesign.OdColuna
 import io.github.andrexagris.opendesign.OdIcones
 import io.github.andrexagris.opendesign.OdLinhaContador

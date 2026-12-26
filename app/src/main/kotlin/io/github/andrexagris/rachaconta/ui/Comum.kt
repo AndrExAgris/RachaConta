@@ -52,7 +52,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -69,7 +68,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.andrexagris.opendesign.OdEspacos
 import io.github.andrexagris.opendesign.OdIcones
 import io.github.andrexagris.opendesign.OdTema
 import io.github.andrexagris.opendesign.odClicavel
@@ -81,7 +79,6 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
-import kotlin.math.abs
 
 private val BR = Locale.forLanguageTag("pt-BR")
 
@@ -400,9 +397,6 @@ val salvarMapa = androidx.compose.runtime.saveable.listSaver<androidx.compose.ru
     save = { m -> m.flatMap { listOf(it.key.toString(), it.value) } },
     restore = { l -> androidx.compose.runtime.mutableStateMapOf<Long, String>().apply { l.chunked(2).forEach { (k, v) -> put(k.toLong(), v) } } },
 )
-
-@Composable
-fun Espaco() = Spacer(Modifier.height(OdEspacos.e2))
 
 /** Texto de valor grande. */
 @Composable

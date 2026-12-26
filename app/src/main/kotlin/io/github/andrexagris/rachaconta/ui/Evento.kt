@@ -49,7 +49,6 @@ import io.github.andrexagris.opendesign.OdBotaoIcone
 import io.github.andrexagris.opendesign.OdColuna
 import io.github.andrexagris.opendesign.OdDialogo
 import io.github.andrexagris.opendesign.OdIcones
-import io.github.andrexagris.opendesign.OdItemFolha
 import io.github.andrexagris.opendesign.OdPainel
 import io.github.andrexagris.opendesign.OdSegmentado
 import io.github.andrexagris.opendesign.OdTelaApp
