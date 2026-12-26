@@ -137,7 +137,7 @@ class EstadoApp(app: Application) : AndroidViewModel(app) {
     init {
         viewModelScope.launch {
             if (dao.contarEu() == 0) dao.salvarPessoa(PessoaEnt(nome = "Eu", eu = true))
-            withContext(Dispatchers.IO) { Fotos.limpar(contexto, dao.tudo().fotosUsadas()); limparTemporarios(contexto) }
+            withContext(Dispatchers.IO) { Fotos.limpar(contexto, dao.fotosUsadas().toSet()); limparTemporarios(contexto) }
             Lembrete.agendar(contexto)
         }
     }

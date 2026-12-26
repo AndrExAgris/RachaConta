@@ -59,6 +59,17 @@ Imagens renderizadas (não de um celular) das telas novas e alteradas: Galaxy A2
 - A linha do prazo do lembrete ficava colada nas bordas, e não dizia no título que eram dias.
 - Exportar usava o ícone de copiar, e tirar foto, o de somar. Entraram cinco ícones no traço do Open Design (`ui/Icones.kt`).
 
+### Rodada 4: desempenho
+
+Medido no servidor, não num celular, com 5.000 gastos e 200 fotos (`DesempenhoTest`).
+
+- O formulário de gasto refazia a fila do rodízio, que percorre todos os gastos, a cada letra digitada. Agora só quando os dados ou as pessoas mudam. Medida: 33 ms por vez com 5.000 gastos, que num celular seria uma travada visível.
+- Ao abrir, o app lia o banco inteiro mais uma vez só para achar fotos sem uso. Virou uma consulta só dos nomes das fotos.
+- Tempos: saldos 0,2 s; comprimir foto de 12 MP 0,2 s; salvar backup com 200 fotos (80 MB) 1,4 s e abrir 0,4 s; imagem de 110 gastos 2 s; lançar 366 recorrentes atrasados de uma vez 3,5 s, fora da linha da tela.
+- Memória: as fotos do backup passam direto de arquivo para arquivo; a imagem do rolê tem no máximo 14.000 pontos de altura (perto de 30 MB); a foto é lida já reduzida.
+- Bateria: uma conferência por dia, só com o lembrete ligado. Os recorrentes não acordam o celular.
+- APK sem assinatura: 4.051.391 bytes, contra 3.951.571 da versão anterior (mais 100 KB). Nenhuma biblioteca nova.
+
 # Histórico: 15 ciclos de crítica e melhoria (versão 0.5.0)
 
 Início: 25/12/2026 13:33 UTC. Ponto de volta: tag `pre-melhorias`. Versão de partida: 0.4.0 (versionCode 5).

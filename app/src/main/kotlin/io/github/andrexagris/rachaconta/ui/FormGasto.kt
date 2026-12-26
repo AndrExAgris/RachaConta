@@ -111,12 +111,17 @@ fun FormGasto(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?, recorrencia
         when (modo) { ModoDivisao.IGUAL -> 1L; ModoDivisao.VALORES -> digitosParaCentavos(v); ModoDivisao.PARTES -> v.toLongOrNull() ?: 0L }
     }
 
+    // Refazer a fila percorre todos os gastos: só quando os dados ou as pessoas mudam, não a cada letra digitada.
+    val filas = remember(d, id) { HashMap<Set<Long>, List<Long>>() }
+    fun fila(dados: Dados, quem: Set<Long>): List<Long> =
+        if (dados === d) filas.getOrPut(quem.toSet()) { Rodizio.fila(d.lancamentos, quem, d.ordem, menos = id) } else Rodizio.fila(dados.lancamentos, quem, dados.ordem, menos = id)
+
     /** Quem fica com os centavos que sobram: o que já estava gravado, se a divisão não mudou; senão, quem está na vez. */
     fun sobras(dados: Dados, total: Long, partes: Map<Long, Long>): Map<Long, Long> {
         if (modo == ModoDivisao.VALORES) return partes.filter { (p, v) -> v > 0 && comCentavo[p] == v.toString() }.mapValues { 1L }
         val mesma = rec == null && ol != null && ol.total == total && ol.modo == modo.name && original.participacoes.associate { it.pessoaId to if (modo == ModoDivisao.IGUAL) 1L else it.valor } == partes
         return if (mesma) Divisao.sobras(total, modo, partes, dados.ordem, original.participacoes.associate { it.pessoaId to it.sobra })
-        else Divisao.distribuirSobra(total, modo, partes, Rodizio.fila(dados.lancamentos, partes.keys, dados.ordem, menos = id))
+        else Divisao.distribuirSobra(total, modo, partes, fila(dados, partes.keys))
     }
 
     /** Se este gasto se repete, a recorrência a gravar; ou a mensagem do que está errado nela. */
@@ -298,7 +303,7 @@ fun FormGasto(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?, recorrencia
                         val valores = valoresEntre()
                         Previa(
                             d, total, modo, entre, valores, sobras(d, total, valores),
-                            completarValores(total, entre, Rodizio.fila(d.lancamentos, entre.keys, d.ordem, menos = id)) { extra -> comCentavo.clear(); extra.forEach { comCentavo[it] = entre.getValue(it) } },
+                            completarValores(total, entre, fila(d, entre.keys)) { extra -> comCentavo.clear(); extra.forEach { comCentavo[it] = entre.getValue(it) } },
                         )
                     }
 

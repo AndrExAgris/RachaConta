@@ -168,7 +168,7 @@ object Rodizio {
      */
     fun fila(lancamentos: Collection<Lancamento>, pessoas: Collection<Long>, ordem: Ordem, menos: Long? = null): List<Long> {
         var fila = pessoas.sortedWith(ordem)
-        for (l in lancamentos.filter { it.id != menos && it.sobras.isNotEmpty() }.sortedBy { it.id }) {
+        for (l in lancamentos.filter { l -> l.id != menos && l.sobras.keys.any { it in fila } }.sortedBy { it.id }) {
             val (receberam, esperam) = fila.partition { (l.sobras[it] ?: 0L) > 0 }
             if (receberam.isNotEmpty()) fila = esperam + receberam
         }

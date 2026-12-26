@@ -166,6 +166,8 @@ interface Dao_ {
     @Query("SELECT * FROM recorrencia") suspend fun todasRecorrencias(): List<RecorrenciaEnt>
     @Query("SELECT * FROM recorrencia_pessoa") suspend fun todasRecorrenciaPessoas(): List<RecorrenciaPessoaEnt>
 
+    @Query("SELECT foto FROM lancamento WHERE foto IS NOT NULL UNION SELECT foto FROM recorrencia WHERE foto IS NOT NULL") suspend fun fotosUsadas(): List<String>
+
     @Upsert suspend fun salvarPessoa(p: PessoaEnt): Long
     @Query("DELETE FROM pessoa WHERE id = :id") suspend fun apagarPessoa(id: Long)
 
