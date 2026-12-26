@@ -1,0 +1,644 @@
+{
+    "app": "RachaConta",
+    "versao": 1,
+    "pessoas": [
+        {
+            "id": 1,
+            "nome": "Eu",
+            "apelido": null,
+            "telefone": null,
+            "eu": true,
+            "arquivada": false,
+            "canal": null,
+            "pix": "eu@exemplo.com"
+        },
+        {
+            "id": 2,
+            "nome": "Ana",
+            "apelido": "Aninha",
+            "telefone": "48 99999-0000",
+            "eu": false,
+            "arquivada": false,
+            "canal": "whatsapp",
+            "pix": null
+        },
+        {
+            "id": 3,
+            "nome": "Bruno",
+            "apelido": null,
+            "telefone": null,
+            "eu": false,
+            "arquivada": false,
+            "canal": "telegram",
+            "pix": null
+        },
+        {
+            "id": 4,
+            "nome": "Carla",
+            "apelido": null,
+            "telefone": null,
+            "eu": false,
+            "arquivada": false,
+            "canal": null,
+            "pix": null
+        },
+        {
+            "id": 5,
+            "nome": "Diego Albuquerque",
+            "apelido": null,
+            "telefone": null,
+            "eu": false,
+            "arquivada": false,
+            "canal": null,
+            "pix": null
+        },
+        {
+            "id": 6,
+            "nome": "Elisa",
+            "apelido": null,
+            "telefone": null,
+            "eu": false,
+            "arquivada": false,
+            "canal": null,
+            "pix": null
+        },
+        {
+            "id": 7,
+            "nome": "Fernanda",
+            "apelido": null,
+            "telefone": null,
+            "eu": false,
+            "arquivada": false,
+            "canal": null,
+            "pix": null
+        },
+        {
+            "id": 8,
+            "nome": "Gustavo",
+            "apelido": null,
+            "telefone": null,
+            "eu": false,
+            "arquivada": false,
+            "canal": null,
+            "pix": null
+        },
+        {
+            "id": 9,
+            "nome": "Helena",
+            "apelido": null,
+            "telefone": null,
+            "eu": false,
+            "arquivada": true,
+            "canal": null,
+            "pix": null
+        }
+    ],
+    "eventos": [
+        {
+            "id": 1,
+            "nome": "Rolê do shopping",
+            "data": 1796136000000,
+            "fechado": true
+        },
+        {
+            "id": 2,
+            "nome": "Churrasco na praia",
+            "data": 1796913600000,
+            "fechado": false
+        }
+    ],
+    "participantesEvento": [
+        {
+            "eventoId": 1,
+            "pessoaId": 1
+        },
+        {
+            "eventoId": 1,
+            "pessoaId": 2
+        },
+        {
+            "eventoId": 1,
+            "pessoaId": 3
+        },
+        {
+            "eventoId": 1,
+            "pessoaId": 4
+        },
+        {
+            "eventoId": 1,
+            "pessoaId": 5
+        },
+        {
+            "eventoId": 2,
+            "pessoaId": 1
+        },
+        {
+            "eventoId": 2,
+            "pessoaId": 2
+        },
+        {
+            "eventoId": 2,
+            "pessoaId": 3
+        },
+        {
+            "eventoId": 2,
+            "pessoaId": 4
+        },
+        {
+            "eventoId": 2,
+            "pessoaId": 5
+        },
+        {
+            "eventoId": 2,
+            "pessoaId": 6
+        }
+    ],
+    "lancamentos": [
+        {
+            "id": 1,
+            "tipo": "GASTO",
+            "titulo": "Uber da UDESC",
+            "total": 2400,
+            "dataHora": 1796913600000,
+            "eventoId": null,
+            "modo": "IGUAL"
+        },
+        {
+            "id": 2,
+            "tipo": "GASTO",
+            "titulo": "Açaí",
+            "total": 9000,
+            "dataHora": 1796827200000,
+            "eventoId": null,
+            "modo": "IGUAL"
+        },
+        {
+            "id": 3,
+            "tipo": "GASTO",
+            "titulo": "Cinema",
+            "total": 6000,
+            "dataHora": 1796740800000,
+            "eventoId": null,
+            "modo": "IGUAL"
+        },
+        {
+            "id": 4,
+            "tipo": "GASTO",
+            "titulo": "Uber de volta",
+            "total": 3500,
+            "dataHora": 1796654400000,
+            "eventoId": null,
+            "modo": "IGUAL"
+        },
+        {
+            "id": 5,
+            "tipo": "GASTO",
+            "titulo": "Presente da Helena",
+            "total": 12000,
+            "dataHora": 1796568000000,
+            "eventoId": null,
+            "modo": "IGUAL"
+        },
+        {
+            "id": 6,
+            "tipo": "GASTO",
+            "titulo": "Pizza",
+            "total": 10000,
+            "dataHora": 1796481600000,
+            "eventoId": 1,
+            "modo": "IGUAL"
+        },
+        {
+            "id": 7,
+            "tipo": "GASTO",
+            "titulo": "Carne",
+            "total": 18000,
+            "dataHora": 1796395200000,
+            "eventoId": 2,
+            "modo": "IGUAL"
+        },
+        {
+            "id": 8,
+            "tipo": "GASTO",
+            "titulo": "Bebidas",
+            "total": 9500,
+            "dataHora": 1796308800000,
+            "eventoId": 2,
+            "modo": "IGUAL"
+        },
+        {
+            "id": 9,
+            "tipo": "GASTO",
+            "titulo": "Restaurante",
+            "total": 24000,
+            "dataHora": 1796222400000,
+            "eventoId": 2,
+            "modo": "IGUAL"
+        },
+        {
+            "id": 20,
+            "tipo": "GASTO",
+            "titulo": "Mercado",
+            "total": 10007,
+            "dataHora": 1796999999000,
+            "eventoId": null,
+            "modo": "PARTES"
+        },
+        {
+            "id": 21,
+            "tipo": "GASTO",
+            "titulo": "Bar",
+            "total": 10000,
+            "dataHora": 1796999998000,
+            "eventoId": null,
+            "modo": "VALORES"
+        },
+        {
+            "id": 22,
+            "tipo": "PAGAMENTO",
+            "titulo": "Pagamento",
+            "total": 500,
+            "dataHora": 1796999997000,
+            "eventoId": null,
+            "modo": "IGUAL"
+        },
+        {
+            "id": 23,
+            "tipo": "DIVIDA",
+            "titulo": "Ingresso",
+            "total": 4501,
+            "dataHora": 1796999996000,
+            "eventoId": null,
+            "modo": "IGUAL"
+        },
+        {
+            "id": 24,
+            "tipo": "GASTO",
+            "titulo": "Sete centavos",
+            "total": 7,
+            "dataHora": 1796999995000,
+            "eventoId": null,
+            "modo": "IGUAL"
+        }
+    ],
+    "pagadores": [
+        {
+            "lancamentoId": 1,
+            "pessoaId": 1,
+            "centavos": 2400
+        },
+        {
+            "lancamentoId": 2,
+            "pessoaId": 3,
+            "centavos": 9000
+        },
+        {
+            "lancamentoId": 3,
+            "pessoaId": 6,
+            "centavos": 6000
+        },
+        {
+            "lancamentoId": 4,
+            "pessoaId": 1,
+            "centavos": 3500
+        },
+        {
+            "lancamentoId": 6,
+            "pessoaId": 4,
+            "centavos": 10000
+        },
+        {
+            "lancamentoId": 7,
+            "pessoaId": 1,
+            "centavos": 18000
+        },
+        {
+            "lancamentoId": 8,
+            "pessoaId": 2,
+            "centavos": 9500
+        },
+        {
+            "lancamentoId": 20,
+            "pessoaId": 2,
+            "centavos": 7000
+        },
+        {
+            "lancamentoId": 20,
+            "pessoaId": 3,
+            "centavos": 3007
+        },
+        {
+            "lancamentoId": 21,
+            "pessoaId": 1,
+            "centavos": 10000
+        },
+        {
+            "lancamentoId": 22,
+            "pessoaId": 2,
+            "centavos": 500
+        },
+        {
+            "lancamentoId": 23,
+            "pessoaId": 1,
+            "centavos": 4501
+        },
+        {
+            "lancamentoId": 24,
+            "pessoaId": 8,
+            "centavos": 7
+        }
+    ],
+    "participacoes": [
+        {
+            "lancamentoId": 1,
+            "pessoaId": 1,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 1,
+            "pessoaId": 2,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 2,
+            "pessoaId": 1,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 2,
+            "pessoaId": 2,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 2,
+            "pessoaId": 3,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 2,
+            "pessoaId": 4,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 2,
+            "pessoaId": 5,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 2,
+            "pessoaId": 6,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 3,
+            "pessoaId": 1,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 3,
+            "pessoaId": 6,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 4,
+            "pessoaId": 1,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 4,
+            "pessoaId": 2,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 4,
+            "pessoaId": 3,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 5,
+            "pessoaId": 1,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 5,
+            "pessoaId": 2,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 5,
+            "pessoaId": 3,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 5,
+            "pessoaId": 4,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 6,
+            "pessoaId": 1,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 6,
+            "pessoaId": 2,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 6,
+            "pessoaId": 3,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 6,
+            "pessoaId": 4,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 6,
+            "pessoaId": 5,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 7,
+            "pessoaId": 1,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 7,
+            "pessoaId": 2,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 7,
+            "pessoaId": 3,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 7,
+            "pessoaId": 4,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 7,
+            "pessoaId": 5,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 7,
+            "pessoaId": 6,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 8,
+            "pessoaId": 1,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 8,
+            "pessoaId": 2,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 8,
+            "pessoaId": 3,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 8,
+            "pessoaId": 4,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 8,
+            "pessoaId": 5,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 8,
+            "pessoaId": 6,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 9,
+            "pessoaId": 1,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 9,
+            "pessoaId": 2,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 9,
+            "pessoaId": 3,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 20,
+            "pessoaId": 1,
+            "valor": 2
+        },
+        {
+            "lancamentoId": 20,
+            "pessoaId": 3,
+            "valor": 3
+        },
+        {
+            "lancamentoId": 20,
+            "pessoaId": 4,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 20,
+            "pessoaId": 6,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 20,
+            "pessoaId": 2,
+            "valor": 0
+        },
+        {
+            "lancamentoId": 21,
+            "pessoaId": 1,
+            "valor": 3334
+        },
+        {
+            "lancamentoId": 21,
+            "pessoaId": 5,
+            "valor": 6666
+        },
+        {
+            "lancamentoId": 22,
+            "pessoaId": 1,
+            "valor": 500
+        },
+        {
+            "lancamentoId": 23,
+            "pessoaId": 7,
+            "valor": 4501
+        },
+        {
+            "lancamentoId": 24,
+            "pessoaId": 1,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 24,
+            "pessoaId": 2,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 24,
+            "pessoaId": 3,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 24,
+            "pessoaId": 4,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 24,
+            "pessoaId": 5,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 24,
+            "pessoaId": 6,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 24,
+            "pessoaId": 7,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 24,
+            "pessoaId": 8,
+            "valor": 1
+        },
+        {
+            "lancamentoId": 24,
+            "pessoaId": 9,
+            "valor": 1
+        }
+    ],
+    "linhasEvento": [
+        {
+            "id": 1,
+            "eventoId": 1,
+            "devedor": 3,
+            "credor": 5,
+            "centavos": 1800
+        },
+        {
+            "id": 2,
+            "eventoId": 1,
+            "devedor": 1,
+            "credor": 4,
+            "centavos": 2000
+        }
+    ]
+}

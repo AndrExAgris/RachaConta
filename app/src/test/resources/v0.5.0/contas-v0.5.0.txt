@@ -1,0 +1,108 @@
+parte 1 1 1200
+parte 1 2 1200
+divida 1 2 1 1200
+parte 2 1 1500
+parte 2 2 1500
+parte 2 3 1500
+parte 2 4 1500
+parte 2 5 1500
+parte 2 6 1500
+divida 2 1 3 1500
+divida 2 2 3 1500
+divida 2 4 3 1500
+divida 2 5 3 1500
+divida 2 6 3 1500
+parte 3 1 3000
+parte 3 6 3000
+divida 3 1 6 3000
+parte 4 1 1166
+parte 4 2 1168
+parte 4 3 1166
+divida 4 2 1 1168
+divida 4 3 1 1166
+parte 5 1 3000
+parte 5 2 3000
+parte 5 3 3000
+parte 5 4 3000
+parte 6 1 2000
+parte 6 2 2000
+parte 6 3 2000
+parte 6 4 2000
+parte 6 5 2000
+divida 6 1 4 2000
+divida 6 2 4 2000
+divida 6 3 4 2000
+divida 6 5 4 2000
+parte 7 1 3000
+parte 7 2 3000
+parte 7 3 3000
+parte 7 4 3000
+parte 7 5 3000
+parte 7 6 3000
+divida 7 2 1 3000
+divida 7 3 1 3000
+divida 7 4 1 3000
+divida 7 5 1 3000
+divida 7 6 1 3000
+parte 8 1 1583
+parte 8 2 1585
+parte 8 3 1583
+parte 8 4 1583
+parte 8 5 1583
+parte 8 6 1583
+divida 8 1 2 1583
+divida 8 3 2 1583
+divida 8 4 2 1583
+divida 8 5 2 1583
+divida 8 6 2 1583
+parte 9 1 8000
+parte 9 2 8000
+parte 9 3 8000
+parte 20 1 2859
+parte 20 2 0
+parte 20 3 4290
+parte 20 4 1429
+parte 20 6 1429
+divida 20 1 2 1999
+divida 20 1 3 860
+divida 20 3 2 3001
+divida 20 4 2 1000
+divida 20 4 3 429
+divida 20 6 2 1000
+divida 20 6 3 429
+parte 21 1 3334
+parte 21 5 6666
+divida 21 5 1 6666
+parte 22 1 500
+divida 22 1 2 500
+parte 23 7 4501
+divida 23 7 1 4501
+parte 24 1 0
+parte 24 2 7
+parte 24 3 0
+parte 24 4 0
+parte 24 5 0
+parte 24 6 0
+parte 24 7 0
+parte 24 8 0
+parte 24 9 0
+divida 24 2 8 7
+par 1 2 131
+par 1 3 1194
+par 1 4 2000
+par 1 6 3000
+par 2 8 7
+par 3 2 1501
+par 3 5 300
+par 4 2 1000
+par 4 3 1929
+par 5 1 6666
+par 6 2 1000
+par 6 3 1929
+par 7 1 4501
+evento 1 13417
+evento 2 4915
+evento 3 -4583
+evento 4 -4583
+evento 5 -4583
+evento 6 -4583
