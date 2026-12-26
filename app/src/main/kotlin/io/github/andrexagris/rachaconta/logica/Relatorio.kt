@@ -1,7 +1,10 @@
 package io.github.andrexagris.rachaconta.logica
 
 /** Uma pessoa no resumo do rolê: quanto pagou, quanto era a parte dela e o que tem a receber (negativo: a pagar). */
-data class PessoaRelatorio(val nome: String, val pagou: Long, val parte: Long, val saldo: Long)
+data class PessoaRelatorio(val nome: String, val pagou: Long, val parte: Long, val saldo: Long) {
+    /** O que não é gasto: quanto já pagou a outras pessoas para acertar (negativo: quanto já recebeu). */
+    val acertou: Long get() = saldo - (pagou - parte)
+}
 
 data class LancamentoRelatorio(val titulo: String, val detalhe: String, val observacao: String?, val valor: Long)
 

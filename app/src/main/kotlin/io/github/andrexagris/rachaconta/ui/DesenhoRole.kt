@@ -56,6 +56,7 @@ class DesenhoRole(private val r: Relatorio, private val largura: Float = 595f, p
         }
     }
 
+    private fun acertos(p: PessoaRelatorio) = when { p.acertou > 0 -> " · já acertou ${Valor.formatar(p.acertou)}"; p.acertou < 0 -> " · já recebeu ${Valor.formatar(p.acertou)}"; else -> "" }
     private fun saldo(p: PessoaRelatorio) = when { p.saldo > 0 -> "recebe ${Valor.formatar(p.saldo)}"; p.saldo < 0 -> "deve ${Valor.formatar(p.saldo)}"; else -> "em dia" }
 
     private val blocos: List<Bloco> = buildList {
@@ -67,7 +68,7 @@ class DesenhoRole(private val r: Relatorio, private val largura: Float = 595f, p
         add(titulo("Para acertar"))
         if (r.acerto.isEmpty()) add(nota("Tudo acertado: ninguém deve nada a ninguém.")) else for ((quem, v) in r.acerto) add(linha(quem, emptyList(), Valor.formatar(v)))
         add(titulo("Cada pessoa"))
-        for (p in r.pessoas) add(linha(p.nome, listOf("Pagou ${Valor.formatar(p.pagou)} · parte de ${Valor.formatar(p.parte)}"), saldo(p), when { p.saldo > 0 -> verde; p.saldo < 0 -> laranja; else -> fraco }))
+        for (p in r.pessoas) add(linha(p.nome, listOf("Gastos: pagou ${Valor.formatar(p.pagou)} · parte de ${Valor.formatar(p.parte)}" + acertos(p)), saldo(p), when { p.saldo > 0 -> verde; p.saldo < 0 -> laranja; else -> fraco }))
         add(titulo("Lançamentos"))
         if (r.lancamentos.isEmpty()) add(nota("Nenhum lançamento."))
         for (l in r.lancamentos) add(linha(l.titulo, listOfNotNull(l.detalhe, l.observacao), Valor.formatar(l.valor)))

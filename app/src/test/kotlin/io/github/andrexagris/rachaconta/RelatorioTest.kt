@@ -1,6 +1,9 @@
 package io.github.andrexagris.rachaconta
 
 import android.graphics.BitmapFactory
+import io.github.andrexagris.rachaconta.dados.LancamentoEnt
+import io.github.andrexagris.rachaconta.dados.PagadorEnt
+import io.github.andrexagris.rachaconta.dados.ParticipacaoEnt
 import io.github.andrexagris.rachaconta.dados.comSobrasGravadas
 import io.github.andrexagris.rachaconta.dados.paraDados
 import io.github.andrexagris.rachaconta.logica.LancamentoRelatorio
@@ -30,6 +33,16 @@ class RelatorioTest {
         assertEquals(0L, r.pessoas.sumOf { it.saldo }); assertEquals(r.pessoas.filter { it.saldo > 0 }.sumOf { it.saldo }, r.acerto.sumOf { it.second }); assertEquals(1, r.pendentes)
         assertTrue(r.pessoas.any { it.nome == "André" } && r.pessoas.none { it.nome == "Eu" }); assertTrue(r.lancamentos.first { it.titulo == "Carne" }.detalhe.endsWith("André pagou · dividido entre todos"))
         assertTrue(r.lancamentos.first { it.titulo == "Restaurante" }.detalhe.contains("Ainda não pago · dividido entre Ana, André e Bruno"))
+    }
+
+    /** Com um pagamento no meio do rolê, os números de cada pessoa ainda explicam o saldo dela. */
+    @Test fun pagamentoApareceNaContaDeCadaPessoa() {
+        val b = Exemplo.cheio
+        val x = b.copy(
+            lancamentos = b.lancamentos + LancamentoEnt(99, "PAGAMENTO", "Pagamento", 2000, Exemplo.base, 2), pagadores = b.pagadores + PagadorEnt(99, 3, 2000), participacoes = b.participacoes + ParticipacaoEnt(99, 1, 2000),
+        ).comSobrasGravadas().paraDados()
+        val r = x.relatorio(x.eventoPorId.getValue(2), "André").pessoas.associateBy { it.nome }
+        assertEquals(2000L, r.getValue("Bruno").acertou); assertEquals(-2000L, r.getValue("André").acertou); assertEquals(0L, r.getValue("Ana").acertou)
     }
 
     private fun guardar(nome: String, b: ByteArray) { val pasta = System.getProperty("fotos").orEmpty(); if (pasta.isNotEmpty()) File(pasta, nome).writeBytes(b) }

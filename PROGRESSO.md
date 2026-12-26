@@ -27,6 +27,15 @@ Como retomar: ver a tabela e o `git log`. Testes: `./gradlew testDebugUnitTest`.
 - **Fotos.** Arquivos JPEG na pasta do app (até 1600 px e perto de 450 KB, sem metadados); o banco guarda o nome. Foto sem uso é apagada ao abrir o app, depois de um dia.
 - **Arquivos.** O backup passou a ser `.zip` (dados.json e fotos); o `.json` antigo continua abrindo. O rolê vai em `.rachaconta` (mesmo formato), e tudo o que chega é conferido.
 
+### Rodada 1: pedido e regras
+
+Item por item da seção 3 contra o app, e as contas de cada tela nova.
+
+- No PDF e na imagem, a parte de cada um somava também os gastos em aberto, mas o saldo não: "pagou 95, parte 125,85, recebe 49,15" não fechava. Agora o que está em aberto fica fora da conta de cada um, com o valor escrito no topo.
+- Com pagamentos dentro do rolê, o saldo também não batia com "pagou menos parte". Entrou "já acertou" e "já recebeu".
+- O rodízio podia deixar alguém dois ou mais centavos à frente dos outros, porque só olhava quando cada um recebeu pela última vez. Virou uma fila: num grupo que não muda, ninguém fica mais de um centavo à frente (teste com 400 gastos).
+- Conferido sem achar problema: canal removido do banco, do backup e das telas; nada de Pix com valor ou QR Code; nenhum gasto da 0.5.0 muda de valor; o mesmo período não entra duas vezes; o rolê repetido avisa; sem travessão nos textos.
+
 # Histórico: 15 ciclos de crítica e melhoria (versão 0.5.0)
 
 Início: 25/12/2026 13:33 UTC. Ponto de volta: tag `pre-melhorias`. Versão de partida: 0.4.0 (versionCode 5).
