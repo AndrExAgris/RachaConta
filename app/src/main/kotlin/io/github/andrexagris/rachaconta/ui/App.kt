@@ -39,6 +39,7 @@ import io.github.andrexagris.opendesign.OdIcones
 import io.github.andrexagris.opendesign.OdMovimento
 import io.github.andrexagris.opendesign.OdPreferencias
 import io.github.andrexagris.opendesign.OdTema
+import io.github.andrexagris.opendesign.OdTipoToast
 import io.github.andrexagris.opendesign.OdToasts
 import io.github.andrexagris.opendesign.rememberOdToasts
 import io.github.andrexagris.rachaconta.dados.Dados
@@ -58,6 +59,10 @@ sealed interface Tela {
     @Serializable data class Evento(val id: Long) : Tela
     @Serializable data object AcertoGeral : Tela
     @Serializable data object Historico : Tela
+    @Serializable data object Recorrentes : Tela
+    @Serializable data class FormRecorrencia(val id: Long) : Tela
+    /** A prévia de um rolê que chegou por arquivo. */
+    @Serializable data object ImportarRole : Tela
     /** Campo "Minha chave Pix". [voltarCobrando]: ao salvar, reabre o Cobrar desta pessoa. */
     @Serializable data class ChavePix(val voltarCobrando: Long? = null) : Tela
 }
@@ -85,6 +90,8 @@ class Nav(val pilha: MutableList<Tela>, val toasts: OdToasts, val vm: EstadoApp)
     fun voltarDe(t: Tela) { if (pilha.lastOrNull() == t) voltar() }
     /** Troca a tela atual por outra (ex.: criar evento e já abrir o evento). */
     fun trocar(t: Tela) { voltar(); abrir(t) }
+    /** Fecha todas as telas abertas (os dados delas foram trocados por outros). */
+    fun voltarAoInicio() { while (pilha.isNotEmpty()) voltar() }
     /** Pessoa cuja folha de Cobrar deve reabrir ao voltar (depois de cadastrar a chave Pix). */
     var reabrirCobrar: Long? = null
 }
@@ -111,6 +118,10 @@ fun App(prefs: OdPreferencias, aoMudarPrefs: (OdPreferencias) -> Unit) {
     nav.aoSair = guardado::removeState
     BackHandler(enabled = pilha.isNotEmpty()) { nav.voltar() }
     BackHandler(enabled = pilha.isEmpty() && aba != "inicio") { aba = "inicio" }
+    LaunchedEffect(vm) { vm.avisos.collect { toasts.mostrar(it.texto, if (it.erro) OdTipoToast.Erro else OdTipoToast.Info) } }
+    // Um rolê chegou (pelo seletor ou de outro app): a prévia abre por cima do que estiver na tela.
+    val recebido by vm.recebido.collectAsStateWithLifecycle()
+    LaunchedEffect(recebido) { if (recebido != null && Tela.ImportarRole !in pilha) nav.abrir(Tela.ImportarRole) }
     val areasDeCampo = remember { AreasDeCampo() }
     val foco = LocalFocusManager.current
     val teclado = LocalSoftwareKeyboardController.current
@@ -124,6 +135,7 @@ fun App(prefs: OdPreferencias, aoMudarPrefs: (OdPreferencias) -> Unit) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = OdTema.cores.primaria.cor) }
                 return@CompositionLocalProvider
             }
+            ConfirmarBackup(d, nav)
             val t = pilha.lastOrNull()
             val frente = NaFrente(if (t == null) "aba:$aba" else chaveDaTela(pilha.lastIndex, t), pilha.size, t, aba)
             val ms = OdTema.duracao(OdMovimento.duracao)
@@ -176,6 +188,9 @@ private fun Conteudo(
         is Tela.Evento -> TelaEvento(d, nav, tela.id)
         Tela.AcertoGeral -> TelaAcertoGeral(d, nav)
         Tela.Historico -> TelaHistorico(d, nav)
+        Tela.Recorrentes -> TelaRecorrentes(d, nav)
+        is Tela.FormRecorrencia -> FormGasto(d, nav, null, null, tela.id)
+        Tela.ImportarRole -> TelaImportarRole(d, nav)
     }
 }
 

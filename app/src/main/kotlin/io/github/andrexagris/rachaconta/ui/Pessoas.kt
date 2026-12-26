@@ -294,11 +294,10 @@ private fun PreviaMensagem(msg: String) {
     }
 }
 
-fun enviar(contexto: Context, canal: String, telefone: String, msg: String) {
-    val intent = when (canal) {
+fun enviar(contexto: Context, app: String, telefone: String, msg: String) {
+    val intent = when (app) {
         "whatsapp" -> Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/${Cobranca.numeroWhatsApp(telefone)}?text=${Uri.encode(msg)}"))
         "telegram" -> Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, msg).setPackage("org.telegram.messenger")
-        "sms" -> Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + telefone.filter { it.isDigit() || it == '+' })).putExtra("sms_body", msg)
         else -> null
     }
     if (intent == null) { compartilhar(contexto, msg); return }

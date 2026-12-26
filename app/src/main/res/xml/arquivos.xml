@@ -1,0 +1,5 @@
+<!-- As únicas pastas que outro app pode ler, e só o arquivo que o usuário mandou ou a foto que está tirando. -->
+<paths>
+    <cache-path name="compartilhar" path="compartilhar/" />
+    <cache-path name="camera" path="camera/" />
+</paths>

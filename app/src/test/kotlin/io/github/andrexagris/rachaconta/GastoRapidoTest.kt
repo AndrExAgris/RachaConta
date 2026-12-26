@@ -2,14 +2,12 @@ package io.github.andrexagris.rachaconta
 
 import io.github.andrexagris.rachaconta.dados.paraDados
 import io.github.andrexagris.rachaconta.logica.Divisao
-import io.github.andrexagris.rachaconta.logica.Ordem
 import io.github.andrexagris.rachaconta.logica.Selecao
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class GastoRapidoTest : BaseTelas() {
-    private val ordem = Ordem(mapOf(1L to "Eu", 2L to "Ana", 3L to "Bruno"))
     private fun ls(vararg t: String) = Exemplo.backup(Exemplo.pessoas, ls = t.mapIndexed { i, s -> Exemplo.gasto(i + 1L, s, 100, 1, listOf(1, 2)) }).paraDados().lancamentos
 
     @Test fun titulosMaisUsadosPrimeiro() {
@@ -20,10 +18,10 @@ class GastoRapidoTest : BaseTelas() {
     }
 
     @Test fun completarDivideOQueFaltaSemPerderCentavo() {
-        assertEquals(mapOf(1L to 1000L, 2L to 3500L, 3L to 3500L), Divisao.completar(8000, mapOf(1L to 1000L, 2L to 0L, 3L to 0L), ordem))
-        val c = Divisao.completar(1000, mapOf(1L to 0L, 2L to 0L, 3L to 1L), ordem)
+        assertEquals(mapOf(1L to 1000L, 2L to 3500L, 3L to 3500L), Divisao.completar(8000, mapOf(1L to 1000L, 2L to 0L, 3L to 0L), listOf(1L, 2L, 3L)))
+        val c = Divisao.completar(1000, mapOf(1L to 0L, 2L to 0L, 3L to 1L), listOf(2L, 3L, 1L))
         assertEquals(1000L, c.values.sum()); assertEquals(500L, c[2L]); assertEquals(1L, c[3L])
-        assertEquals(mapOf(1L to 900L, 2L to 0L), Divisao.completar(800, mapOf(1L to 900L, 2L to 0L), ordem))
+        assertEquals(mapOf(1L to 900L, 2L to 0L), Divisao.completar(800, mapOf(1L to 900L, 2L to 0L), listOf(1L, 2L)))
     }
 
     @Test fun ultimoGrupoSoDoMesmoContexto() {

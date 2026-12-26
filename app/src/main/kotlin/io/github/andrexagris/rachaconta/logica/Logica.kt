@@ -30,6 +30,8 @@ data class Lancamento(
     val modo: ModoDivisao,
     val pagadores: Map<Long, Long>,
     val participantes: Map<Long, Long>,
+    /** Quem ficou com os centavos que sobraram nesta divisão (pessoa → centavos), como foi gravado ao salvar. */
+    val sobras: Map<Long, Long> = emptyMap(),
 ) {
     val pendente: Boolean get() = pagadores.isEmpty() || participantes.isEmpty()
     val semPagador: Boolean get() = pagadores.isEmpty()
@@ -69,56 +71,59 @@ object Divisao {
     private fun proporcao(a: Long, b: Long, c: Long): Long =
         if (a == 0L || b <= Long.MAX_VALUE / a) a * b / c else (a.toBigInteger() * b.toBigInteger() / c.toBigInteger()).toLong()
 
-    /**
-     * Parte de cada participante no total. Quando não fecha nos centavos, o que sobra vai todo para a primeira pessoa
-     * da divisão em ordem alfabética (no modo Partes, a primeira com peso). No modo Valores, devolve os valores como estão.
-     */
-    fun partes(total: Long, modo: ModoDivisao, participantes: Map<Long, Long>, ordem: Ordem): Map<Long, Long> {
-        if (participantes.isEmpty()) return emptyMap()
-        val ids = participantes.keys.sortedWith(ordem)
-        return when (modo) {
-            ModoDivisao.VALORES -> participantes
-            ModoDivisao.IGUAL -> {
-                val base = total / ids.size
-                val resto = total - base * ids.size
-                ids.associateWith { if (it == ids.first()) base + resto else base }
-            }
-            ModoDivisao.PARTES -> {
-                val soma = ids.sumOf { participantes.getValue(it).coerceAtLeast(0) }
-                if (soma == 0L) return ids.associateWith { 0L }
-                val r = ids.associateWith { proporcao(total, participantes.getValue(it).coerceAtLeast(0), soma) }.toMutableMap()
-                val resto = total - r.values.sum()
-                val primeiro = ids.first { participantes.getValue(it) > 0 }
-                r[primeiro] = r.getValue(primeiro) + resto
-                r
-            }
-        }
+    /** Parte de cada um arredondada para baixo, e quantos centavos sobram. No modo Valores nada sobra. */
+    private fun semSobra(total: Long, modo: ModoDivisao, participantes: Map<Long, Long>): Pair<Map<Long, Long>, Long> {
+        if (participantes.isEmpty() || modo == ModoDivisao.VALORES) return participantes to 0L
+        val pesos = if (modo == ModoDivisao.IGUAL) participantes.mapValues { 1L } else participantes.mapValues { it.value.coerceAtLeast(0) }
+        val soma = pesos.values.sum()
+        if (soma == 0L) return pesos to 0L
+        val base = pesos.mapValues { proporcao(total, it.value, soma) }
+        return base to total - base.values.sum()
     }
+
+    /** Quem pode receber um centavo que sobrou: todos na divisão igual, quem tem peso na divisão por partes. */
+    private fun podeReceber(modo: ModoDivisao, participantes: Map<Long, Long>, pessoa: Long) =
+        pessoa in participantes && (modo == ModoDivisao.IGUAL || participantes.getValue(pessoa) > 0)
+
+    /**
+     * Quem fica com os centavos que sobram, ou vazio se a divisão fecha exata. Vale o que está gravado no gasto
+     * ([gravadas]). Sem uma escolha gravada que sirva, vale a regra das versões até a 0.5.0: tudo para a primeira pessoa
+     * da divisão em ordem alfabética.
+     */
+    fun sobras(total: Long, modo: ModoDivisao, participantes: Map<Long, Long>, ordem: Ordem, gravadas: Map<Long, Long> = emptyMap()): Map<Long, Long> {
+        val resto = semSobra(total, modo, participantes).second
+        if (resto == 0L) return emptyMap()
+        val uteis = gravadas.filterValues { it != 0L }
+        if (uteis.values.sum() == resto && uteis.all { (p, v) -> v > 0 && podeReceber(modo, participantes, p) }) return uteis
+        return mapOf(participantes.keys.filter { podeReceber(modo, participantes, it) }.sortedWith(ordem).first() to resto)
+    }
+
+    /** Escolhe quem fica com os centavos que sobram num gasto novo: um para cada, na ordem da [fila] (ver [Rodizio]). */
+    fun distribuirSobra(total: Long, modo: ModoDivisao, participantes: Map<Long, Long>, fila: List<Long>): Map<Long, Long> {
+        val resto = semSobra(total, modo, participantes).second
+        return fila.filter { podeReceber(modo, participantes, it) }.take(resto.toInt()).associateWith { 1L }
+    }
+
+    /** Parte de cada participante no total, já com os centavos que sobram ([sobras]). No modo Valores, os valores como estão. */
+    fun partes(total: Long, modo: ModoDivisao, participantes: Map<Long, Long>, ordem: Ordem, gravadas: Map<Long, Long> = emptyMap()): Map<Long, Long> {
+        val base = semSobra(total, modo, participantes).first
+        val extra = sobras(total, modo, participantes, ordem, gravadas)
+        return if (extra.isEmpty()) base else base.mapValues { (p, v) -> v + (extra[p] ?: 0L) }
+    }
+
+    fun partes(l: Lancamento, ordem: Ordem) = partes(l.total, l.modo, l.participantes, ordem, l.sobras)
 
     /**
      * Completa uma divisão por valores: o que falta para o [total] é dividido igualmente entre quem ainda está em branco
-     * (zero). Quem já tem valor não muda. Sem ninguém em branco, ou se já passou do total, devolve como está.
+     * (zero), com os centavos que sobram na ordem da [fila]. Quem já tem valor não muda. Sem ninguém em branco, ou se já
+     * passou do total, devolve como está.
      */
-    fun completar(total: Long, valores: Map<Long, Long>, ordem: Ordem): Map<Long, Long> {
+    fun completar(total: Long, valores: Map<Long, Long>, fila: List<Long>): Map<Long, Long> {
         val vazios = valores.filterValues { it == 0L }
         val falta = total - valores.values.sum()
         if (vazios.isEmpty() || falta <= 0) return valores
-        return valores + partes(falta, ModoDivisao.IGUAL, vazios, ordem)
-    }
-
-    /** Quem recebe o centavo que sobra, ou null se a divisão fecha exata (para a prévia mostrar). */
-    fun quemFicaComOResto(total: Long, modo: ModoDivisao, participantes: Map<Long, Long>, ordem: Ordem): Long? {
-        if (participantes.isEmpty() || modo == ModoDivisao.VALORES) return null
-        val ids = participantes.keys.sortedWith(ordem)
-        return when (modo) {
-            ModoDivisao.IGUAL -> if (total % ids.size != 0L) ids.first() else null
-            else -> {
-                val soma = ids.sumOf { participantes.getValue(it).coerceAtLeast(0) }
-                if (soma == 0L) null
-                else if (ids.sumOf { proporcao(total, participantes.getValue(it).coerceAtLeast(0), soma) } != total) ids.first { participantes.getValue(it) > 0 }
-                else null
-            }
-        }
+        val extra = distribuirSobra(falta, ModoDivisao.IGUAL, vazios, fila)
+        return valores + vazios.mapValues { falta / vazios.size + (extra[it.key] ?: 0L) }
     }
 
     /**
@@ -129,7 +134,7 @@ object Divisao {
     fun movimentos(l: Lancamento, ordem: Ordem): List<Movimento> {
         if (l.pendente) return emptyList()
         val origem = Origem.DeLancamento(l.id, l.titulo, l.dataHora, l.tipo)
-        val partes = partes(l.total, l.modo, l.participantes, ordem)
+        val partes = partes(l, ordem)
         val pagadores = l.pagadores.keys.sortedWith(ordem)
         val totalPago = l.pagadores.values.sum()
         if (totalPago <= 0L) return emptyList()
@@ -151,6 +156,23 @@ object Divisao {
         val saida = mutableListOf<Movimento>()
         for ((pq, v) in m) if (pq.first != pq.second && v > 0) saida += Movimento(pq.first, pq.second, v, origem)
         return saida
+    }
+}
+
+/** Rodízio do centavo que sobra: uma fila em que quem recebe um centavo vai para o fim. */
+object Rodizio {
+    /**
+     * A fila das [pessoas], refeita pelos centavos gravados em [lancamentos] (o id cresce na ordem em que foram criados).
+     * Começa em ordem alfabética, e quem recebe junto vai para o fim na ordem em que estava: num grupo que não muda,
+     * ninguém fica mais de um centavo à frente dos outros. [menos]: o lançamento que está sendo editado, que não conta.
+     */
+    fun fila(lancamentos: Collection<Lancamento>, pessoas: Collection<Long>, ordem: Ordem, menos: Long? = null): List<Long> {
+        var fila = pessoas.sortedWith(ordem)
+        for (l in lancamentos.filter { it.id != menos && it.sobras.isNotEmpty() }.sortedBy { it.id }) {
+            val (receberam, esperam) = fila.partition { (l.sobras[it] ?: 0L) > 0 }
+            if (receberam.isNotEmpty()) fila = esperam + receberam
+        }
+        return fila
     }
 }
 
@@ -181,6 +203,19 @@ object Saldos {
             .map { (o, ms) -> Motivo(o, ms.sumOf { if (it.devedor == devedor) it.centavos else -it.centavos }) }
             .filter { it.centavos != 0L }
             .sortedByDescending { it.origem.data }
+
+    /**
+     * Desde quando existe o que ainda se deve neste saldo: pagamentos e descontos abatem primeiro o mais antigo, então o
+     * que resta são os motivos mais novos até completar o valor.
+     */
+    fun desde(s: SaldoPar): Long {
+        var soma = 0L; var data = Long.MAX_VALUE
+        for (m in s.motivos.filter { it.centavos > 0 }.sortedByDescending { it.origem.data }) {
+            soma += m.centavos; data = m.origem.data
+            if (soma >= s.centavos) break
+        }
+        return data
+    }
 
     /** Quanto [a] deve a [b], compensado (negativo: é [b] quem deve a [a]). */
     fun entre(movimentos: List<Movimento>, a: Long, b: Long): Long = movimentos.sumOf {
@@ -315,7 +350,7 @@ object Contas {
 
     /** Quanto os gastos já divididos custam para [pessoa]: a soma das partes dela, tenha pagado ou não. */
     fun parteDe(lancamentos: List<Lancamento>, pessoa: Long, ordem: Ordem): Long =
-        lancamentos.filter { it.tipo == Tipo.GASTO && pessoa in it.participantes }.sumOf { Divisao.partes(it.total, it.modo, it.participantes, ordem)[pessoa] ?: 0L }
+        lancamentos.filter { it.tipo == Tipo.GASTO && pessoa in it.participantes }.sumOf { Divisao.partes(it, ordem)[pessoa] ?: 0L }
 
     /** Movimentos de dentro de um evento. */
     fun doEvento(lancamentos: List<Lancamento>, eventoId: Long, ordem: Ordem): List<Movimento> =

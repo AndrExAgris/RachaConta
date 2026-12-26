@@ -71,7 +71,7 @@ fun TelaEvento(d: Dados, nav: Nav, id: Long) {
     val e = d.eventoPorId[id] ?: run { SairDaTela(nav, Tela.Evento(id)); return }
     var aba by rememberSaveable { mutableStateOf("lancamentos") }
     var menu by remember { mutableStateOf(false) }
-    var dialogo by remember { mutableStateOf<String?>(null) }
+    var dialogo by rememberSaveable { mutableStateOf<String?>(null) }
     var tirar by remember { mutableStateOf<Long?>(null) }
     val parts = d.ordenar(d.participantes[id].orEmpty())
     val lancs = d.lancamentosDoEvento(id)
@@ -82,6 +82,7 @@ fun TelaEvento(d: Dados, nav: Nav, id: Long) {
         e.nome, aoVoltar = { nav.voltar() }, toasts = nav.toasts,
         acoes = {
             if (aberto) OdBotaoIcone(OdIcones.Ajustes, "Editar evento", { nav.abrir(Tela.FormEvento(id)) }, navega = true)
+            if (lancs.isNotEmpty()) OdBotaoIcone(OdIcones.Copiar, "Exportar ou mandar o rolê", { dialogo = "exportar" })
             OdBotaoIcone(OdIcones.Lixeira, "Apagar evento", { dialogo = "apagar" })
         },
     ) { p ->
@@ -190,6 +191,7 @@ fun TelaEvento(d: Dados, nav: Nav, id: Long) {
             },
             { dialogo = null },
         )
+        "exportar" -> MenuExportar(d, nav, e) { dialogo = null }
         "participantes" -> MenuParticipantes(d, nav, e, aoTirar = { tirar = it }) { dialogo = null }
     }
     tirar?.let { pid ->

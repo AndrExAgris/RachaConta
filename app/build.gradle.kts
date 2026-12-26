@@ -71,6 +71,9 @@ android {
 
 kotlin { jvmToolchain(17) }
 
+// O esquema de cada versão do banco fica em app/schemas: é a base dos testes de migração.
+ksp { arg("room.schemaLocation", "$projectDir/schemas") }
+
 dependencies {
     implementation(project(":opendesign"))
     implementation(platform(libs.androidx.compose.bom))

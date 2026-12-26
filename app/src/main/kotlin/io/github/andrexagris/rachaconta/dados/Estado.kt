@@ -1,11 +1,12 @@
 package io.github.andrexagris.rachaconta.dados
 
 import android.app.Application
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.andrexagris.rachaconta.logica.Selecao
 import io.github.andrexagris.rachaconta.logica.PessoaBusca
-import io.github.andrexagris.rachaconta.logica.Acerto
 import io.github.andrexagris.rachaconta.logica.Contas
 import io.github.andrexagris.rachaconta.logica.EventoInfo
 import io.github.andrexagris.rachaconta.logica.Lancamento
@@ -26,7 +27,14 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.Json
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.time.LocalDate
+import java.util.UUID
 
 /** Fotografia de todos os dados, com os cálculos feitos sob demanda. */
 class Dados(
@@ -35,6 +43,7 @@ class Dados(
     val participantes: Map<Long, Set<Long>>,
     val completos: Map<Long, LancamentoCompleto>,
     val linhas: List<LinhaEventoEnt>,
+    val recorrencias: Map<Long, RecorrenciaCompleta> = emptyMap(),
 ) {
     val porId: Map<Long, PessoaEnt> = pessoas.associateBy { it.id }
     val eu: PessoaEnt? = pessoas.firstOrNull { it.eu }
@@ -79,10 +88,10 @@ class Dados(
     val paraBusca: List<PessoaBusca> by lazy { pessoas.map { PessoaBusca(it.id, it.nome, it.apelido, it.arquivada) } }
     val eventosAbertos: List<EventoEnt> get() = eventos.filter { !it.fechado }.sortedByDescending { it.data }
 
-    /** Se a pessoa aparece em algum lançamento, evento ou linha (não dá para apagar sem mexer no histórico). */
+    /** Se a pessoa aparece em algum lançamento, evento, linha ou recorrência (não dá para apagar sem mexer no histórico). */
     fun temHistorico(id: Long): Boolean =
         lancamentos.any { id in it.pagadores || id in it.participantes } || participantes.values.any { id in it } ||
-            linhas.any { it.devedor == id || it.credor == id }
+            linhas.any { it.devedor == id || it.credor == id } || recorrencias.values.any { r -> r.pessoas.any { it.pessoaId == id } }
 }
 
 fun Backup.paraDados(): Dados {
@@ -91,6 +100,7 @@ fun Backup.paraDados(): Dados {
     return Dados(
         pessoas, eventos, participantesEvento.groupBy { it.eventoId }.mapValues { (_, v) -> v.map { it.pessoaId }.toSet() },
         lancamentos.associate { it.id to LancamentoCompleto(it, pagPor[it.id].orEmpty(), partPor[it.id].orEmpty()) }, linhasEvento,
+        recorrenciaPessoas.groupBy { it.recorrenciaId }.let { por -> recorrencias.associate { it.id to RecorrenciaCompleta(it, por[it.id].orEmpty()) } },
     )
 }
 
@@ -99,19 +109,36 @@ fun LancamentoCompleto.paraLogica() = Lancamento(
     modo = ModoDivisao.valueOf(l.modo),
     pagadores = pagadores.associate { it.pessoaId to it.centavos },
     participantes = participacoes.associate { it.pessoaId to it.valor },
+    sobras = participacoes.filter { it.sobra > 0 }.associate { it.pessoaId to it.sobra },
 )
 
-private val json = Json { ignoreUnknownKeys = true; prettyPrint = true; encodeDefaults = true }
+/** Um aviso curto do app para mostrar na tela. */
+data class Aviso(val texto: String, val erro: Boolean = false)
+
+/** Um rolê recebido, já conferido, esperando a pessoa decidir se importa. */
+class RoleRecebido(val role: RoleArquivo, val arquivo: File)
+
+/** Um backup já conferido, esperando a confirmação. */
+class BackupLido(val b: Backup, val arquivo: File)
 
 class EstadoApp(app: Application) : AndroidViewModel(app) {
-    private val dao = Banco.de(app).dao()
+    private val banco = Banco.de(app)
+    private val dao = banco.dao()
+    private val contexto get() = getApplication<Application>()
 
     /** Fotografia de todos os dados. Lida numa transação só e já com os saldos calculados, fora da linha da interface. */
-    val dados: StateFlow<Dados?> = Banco.de(app).mudancas().conflate().map { b -> b.paraDados().apply { preparar() } }
+    val dados: StateFlow<Dados?> = banco.mudancas().conflate().map { b -> b.paraDados().apply { preparar() } }
         .flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    private val filaAvisos = Channel<Aviso>(Channel.BUFFERED)
+    val avisos = filaAvisos.receiveAsFlow()
+
     init {
-        viewModelScope.launch { if (dao.contarEu() == 0) dao.salvarPessoa(PessoaEnt(nome = "Eu", eu = true)) }
+        viewModelScope.launch {
+            if (dao.contarEu() == 0) dao.salvarPessoa(PessoaEnt(nome = "Eu", eu = true))
+            withContext(Dispatchers.IO) { Fotos.limpar(contexto, dao.tudo().fotosUsadas()); limparTemporarios(contexto) }
+            Lembrete.agendar(contexto)
+        }
     }
 
     private fun rodar(bloco: suspend () -> Unit) { viewModelScope.launch { bloco() } }
@@ -144,6 +171,33 @@ class EstadoApp(app: Application) : AndroidViewModel(app) {
         )
     }
 
+    // Gastos recorrentes
+    /** Lança o que já venceu. Chamado ao abrir ou voltar para o app e depois de mudar uma recorrência. */
+    fun lancarRecorrentes() = rodar { lancarVencidos() }
+    private suspend fun lancarVencidos() {
+        val n = dao.lancarRecorrentes(hoje())
+        if (n > 0) filaAvisos.send(Aviso(if (n == 1) "1 gasto recorrente lançado." else "$n gastos recorrentes lançados."))
+    }
+    /** [primeiro]: o gasto que já é o primeiro período (ao tornar recorrente um gasto que existe). */
+    fun salvarRecorrencia(c: RecorrenciaCompleta, primeiro: LancamentoCompleto? = null) = rodar {
+        if (primeiro != null) dao.salvarComRecorrencia(primeiro, c) else dao.salvarRecorrencia(c)
+        lancarVencidos()
+    }
+    fun pausarRecorrencia(c: RecorrenciaCompleta) = rodar { dao.salvarRecorrencia(c.copy(r = c.r.copy(pausada = true))) }
+    /** Volta a lançar a partir de hoje: o que passou durante a pausa não é cobrado de uma vez. */
+    fun retomarRecorrencia(c: RecorrenciaCompleta) = rodar {
+        dao.salvarRecorrencia(c.copy(r = c.r.copy(pausada = false, feitas = c.r.repeticao().pularAte(c.r.feitas, LocalDate.now()))))
+        lancarVencidos()
+    }
+    fun apagarRecorrencia(id: Long) = rodar { dao.apagarRecorrencia(id) }
+    fun restaurarRecorrencia(c: RecorrenciaCompleta) = rodar { dao.salvarRecorrencia(c) }
+
+    // Fotos
+    /** Comprime e guarda a imagem escolhida. Devolve o nome, ou null se não for uma imagem que dá para abrir. */
+    suspend fun guardarFoto(uri: Uri): String? = withContext(Dispatchers.IO) {
+        try { Fotos.guardar(contexto) { contexto.contentResolver.openInputStream(uri) } } catch (e: Exception) { null }
+    }
+
     // Eventos
     fun salvarEvento(e: EventoEnt, participantes: Set<Long>, depois: (Long) -> Unit = {}) = rodar {
         val id = dao.salvarEvento(e).let { if (e.id != 0L) e.id else it }
@@ -168,34 +222,93 @@ class EstadoApp(app: Application) : AndroidViewModel(app) {
     }
     fun reabrirEvento(e: EventoEnt) = rodar { dao.reabrirEvento(e) }
 
-    // Backup
-    suspend fun exportar(): String = json.encodeToString(Backup.serializer(), dao.tudo())
-
-    /** Troca todos os dados pelos do backup, numa transação só. Devolve os dados de antes, para desfazer. */
-    suspend fun importar(b: Backup): Backup = dao.trocarTudo(b)
-}
-
-/** Lê e confere um arquivo de backup; lança erro com mensagem em português se não der para usar. */
-fun lerBackup(texto: String): Backup {
-    val b = try { json.decodeFromString(Backup.serializer(), texto.removePrefix("\uFEFF")) } catch (e: Exception) {
-        throw IllegalArgumentException("Este arquivo não é um backup do Racha Conta.")
+    // Mandar um rolê
+    /** Gera o arquivo do rolê para outro celular. Na primeira vez, grava no evento o código que identifica as cópias. */
+    suspend fun gerarRole(eventoId: Long, meuNome: String): File = withContext(Dispatchers.IO) {
+        val codigo = dao.codigoDoEvento(eventoId) { UUID.randomUUID().toString() }
+        val d = dao.tudo().paraDados()
+        val r = d.paraArquivo(eventoId, codigo, meuNome)
+        arquivoParaMandar(contexto, r.nome, Arquivos.EXTENSAO_ROLE).also { f -> f.outputStream().use { Arquivos.escreverRole(contexto, r, it) } }
     }
-    require(b.app == "RachaConta") { "Este arquivo não é um backup do Racha Conta." }
-    require(b.versao <= Backup.VERSAO) { "Este backup é de uma versão mais nova do app. Atualize o Racha Conta e tente de novo." }
-    require(b.pessoas.count { it.eu } == 1) { "O backup está incompleto: falta a pessoa \"Eu\"." }
-    // Um dado que o app não entende passaria pela importação e o impediria de abrir depois: melhor recusar aqui.
-    val pessoas = b.pessoas.map { it.id }.toSet(); val eventos = b.eventos.map { it.id }.toSet(); val lancamentos = b.lancamentos.map { it.id }.toSet()
-    val inteiro = pessoas.size == b.pessoas.size && b.pessoas.distinctBy { it.nome }.size == b.pessoas.size && eventos.size == b.eventos.size &&
-        lancamentos.size == b.lancamentos.size &&
-        b.lancamentos.all { l -> Tipo.entries.any { it.name == l.tipo } && ModoDivisao.entries.any { it.name == l.modo } && l.total >= 0 && (l.eventoId == null || l.eventoId in eventos) } &&
-        b.pagadores.all { it.pessoaId in pessoas } && b.participacoes.all { it.pessoaId in pessoas } &&
-        b.participantesEvento.all { it.pessoaId in pessoas && it.eventoId in eventos } &&
-        b.linhasEvento.all { it.eventoId in eventos && it.devedor in pessoas && it.credor in pessoas }
-    require(inteiro) { "O backup está danificado e não foi importado. Seus dados continuam como estavam." }
-    // Sobras de lançamentos que não existem mais não mudam nada: ficam de fora.
-    return b.copy(pagadores = b.pagadores.filter { it.lancamentoId in lancamentos }, participacoes = b.participacoes.filter { it.lancamentoId in lancamentos })
+
+    private val _recebido = MutableStateFlow<RoleRecebido?>(null)
+    val recebido: StateFlow<RoleRecebido?> = _recebido
+    private val _backup = MutableStateFlow<BackupLido?>(null)
+    val backup: StateFlow<BackupLido?> = _backup
+
+    /** Abre um arquivo de fora (rolê ou backup), confere e deixa em [recebido] ou [backup] para a tela confirmar. */
+    fun abrirArquivo(uri: Uri) = rodar {
+        try {
+            withContext(Dispatchers.IO) {
+                val arq = File(pastaTemporaria(contexto, "recebidos"), "${UUID.randomUUID()}")
+                try {
+                    (contexto.contentResolver.openInputStream(uri) ?: throw java.io.IOException()).use { Arquivos.copiar(it, arq, Arquivos.MAX_BACKUP) }
+                    when (val c = Arquivos.ler(arq)) {
+                        is Conteudo.DeRole -> { require(arq.length() <= Arquivos.MAX_ROLE) { "Este rolê é grande demais para importar." }; _recebido.value = RoleRecebido(c.r, arq) }
+                        is Conteudo.DeBackup -> _backup.value = BackupLido(c.b, arq)
+                    }
+                } catch (e: Throwable) { arq.delete(); throw e }
+            }
+        } catch (e: IllegalArgumentException) { filaAvisos.send(Aviso(e.message ?: "Arquivo inválido.", erro = true))
+        } catch (e: CancellationException) { throw e
+        } catch (e: Exception) { filaAvisos.send(Aviso("Não deu para abrir esse arquivo.", erro = true))
+        } catch (e: OutOfMemoryError) { filaAvisos.send(Aviso("Este arquivo é grande demais para este celular.", erro = true)) }
+    }
+
+    fun descartarRecebido() { _recebido.value?.arquivo?.delete(); _recebido.value = null }
+    fun descartarBackup() { _backup.value?.arquivo?.delete(); _backup.value = null }
+
+    /**
+     * Importa o rolê recebido como um evento novo. [ligadas]: pessoa do arquivo → pessoa daqui; as outras são criadas. Em
+     * [depois], o que foi criado e quantas fotos não deram para ler.
+     */
+    fun importarRole(x: RoleRecebido, ligadas: Map<Int, Long>, depois: (RoleImportado?, Int) -> Unit) = rodar {
+        val feito = try {
+            withContext(Dispatchers.IO) {
+                val fotos = Arquivos.trazerFotos(contexto, x.arquivo, x.role.fotos, recomprimir = true)
+                val role = x.role.copy(lancamentos = x.role.lancamentos.map { it.copy(foto = fotos[it.foto]) })
+                val d = dao.tudo().paraDados()
+                val validas = ligadas.filterValues { it in d.porId }.filterKeys { it in role.envolvidos() }
+                dao.importarRole(role, validas, d.nomesNovos(role, validas).mapValues { PessoaEnt(nome = it.value) }) to (x.role.fotos.size - fotos.size)
+            }
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+        if (feito != null) { dados.first { it != null && feito.first.eventoId in it.eventoPorId }; descartarRecebido() }
+        depois(feito?.first, feito?.second ?: 0)
+    }
+    fun desfazerRole(i: RoleImportado) = rodar { dao.desfazerRole(i) }
+
+    // Backup
+    suspend fun exportar(uri: Uri) = withContext(Dispatchers.IO) {
+        val b = dao.tudo()
+        (contexto.contentResolver.openOutputStream(uri, "wt") ?: error("sem arquivo")).use { Arquivos.escreverBackup(contexto, b, it) }
+    }
+
+    /** Troca todos os dados pelos do backup, numa transação só. Devolve os dados de antes, para desfazer, e quantas fotos faltaram. */
+    suspend fun importar(x: BackupLido): Pair<Backup, Int> {
+        val (b, faltaram) = withContext(Dispatchers.IO) {
+            val usadas = x.b.fotosUsadas()
+            val fotos = Arquivos.trazerFotos(contexto, x.arquivo, usadas, recomprimir = false)
+            x.b.copy(
+                lancamentos = x.b.lancamentos.map { it.copy(foto = fotos[it.foto]) }, recorrencias = x.b.recorrencias.map { it.copy(foto = fotos[it.foto]) },
+            ) to usadas.size - fotos.size
+        }
+        val antes = dao.trocarTudo(b)
+        descartarBackup(); lancarRecorrentes()
+        return antes to faltaram
+    }
+    suspend fun desfazerImportacao(antes: Backup) { dao.trocarTudo(antes) }
 }
 
-/** Acerto de um conjunto de movimentos nos dois modos. */
-fun acertoDireto(pares: List<SaldoPar>) = Acerto.direto(pares)
-fun acertoOtimizado(liq: Map<Long, Long>, ordem: Ordem) = Acerto.otimizado(liq, ordem)
+/** Pasta de arquivos temporários (na área que o Android pode limpar). */
+fun pastaTemporaria(contexto: Context, nome: String) = File(contexto.cacheDir, nome).apply { mkdirs() }
+
+/** Um arquivo para compartilhar, com o nome do rolê: "churrasco-na-praia.pdf". Cada um na sua pasta, para não trocar o de um envio em curso. */
+fun arquivoParaMandar(contexto: Context, nome: String, extensao: String): File {
+    val limpo = Selecao.normalizar(nome).replace(Regex("[^a-z0-9]+"), "-").trim('-').take(40).ifEmpty { "role" }
+    return File(File(pastaTemporaria(contexto, "compartilhar"), UUID.randomUUID().toString()).apply { mkdirs() }, limpo + extensao)
+}
+
+/** Apaga os temporários de mais de um dia. */
+fun limparTemporarios(contexto: Context, agora: Long = System.currentTimeMillis()) {
+    for (p in listOf("compartilhar", "recebidos", "camera")) File(contexto.cacheDir, p).listFiles().orEmpty().filter { agora - it.lastModified() > 86_400_000L }.forEach { it.deleteRecursively() }
+}

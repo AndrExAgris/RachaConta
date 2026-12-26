@@ -42,22 +42,36 @@ import io.github.andrexagris.opendesign.odClicavel
 import io.github.andrexagris.rachaconta.dados.Dados
 import io.github.andrexagris.rachaconta.dados.LancamentoCompleto
 import io.github.andrexagris.rachaconta.dados.LancamentoEnt
+import io.github.andrexagris.rachaconta.dados.MAX_OBSERVACAO
 import io.github.andrexagris.rachaconta.dados.PagadorEnt
+import io.github.andrexagris.rachaconta.dados.RecorrenciaCompleta
+import io.github.andrexagris.rachaconta.dados.RecorrenciaEnt
+import io.github.andrexagris.rachaconta.dados.RecorrenciaPessoaEnt
+import io.github.andrexagris.rachaconta.dados.diaDe
+import io.github.andrexagris.rachaconta.dados.minutoDe
+import io.github.andrexagris.rachaconta.dados.repeticao
 import io.github.andrexagris.rachaconta.dados.ParticipacaoEnt
 import io.github.andrexagris.rachaconta.logica.Candidatos
 import io.github.andrexagris.rachaconta.logica.Divisao
+import io.github.andrexagris.rachaconta.logica.Intervalo
 import io.github.andrexagris.rachaconta.logica.ModoDivisao
+import io.github.andrexagris.rachaconta.logica.Repeticao
+import io.github.andrexagris.rachaconta.logica.Rodizio
 import io.github.andrexagris.rachaconta.logica.Selecao
 import io.github.andrexagris.rachaconta.logica.Tipo
+import java.time.LocalDate
 
 /**
  * Formulário de gasto. Nada vem marcado antes da hora: quem pagou e entre quem dividir começam vazios, e os dois podem
  * ficar em aberto (o gasto fica "ainda não pago" ou com a divisão em aberto e não gera dívida até ser completado).
  * Valor e título primeiro; o resto aparece depois que há um valor.
+ *
+ * Com [recorrenciaId], edita o modelo de um gasto recorrente: vale para os próximos lançamentos, e a data é a do próximo.
  */
 @Composable
-fun FormGasto(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?) {
-    val original = id?.let { d.completos[it] }
+fun FormGasto(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?, recorrenciaId: Long? = null) {
+    val rec = recorrenciaId?.let { d.recorrencias[it] ?: run { SairDaTela(nav, Tela.FormRecorrencia(it)); return } }
+    val original = if (rec != null) rec.comoLancamento() else id?.let { d.completos[it] }
     val ol = original?.l
     var digitos by rememberSaveable { mutableStateOf(ol?.total?.toString() ?: "") }
     var titulo by rememberSaveable { mutableStateOf(ol?.titulo ?: "") }
@@ -72,6 +86,17 @@ fun FormGasto(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?) {
     }
     var dataHora by rememberSaveable { mutableStateOf(ol?.dataHora) }
     var eventoId by rememberSaveable { mutableStateOf(ol?.eventoId ?: eventoIdInicial) }
+    var observacao by rememberSaveable { mutableStateOf(ol?.observacao ?: "") }
+    var comObservacao by rememberSaveable { mutableStateOf(ol?.observacao != null) }
+    var foto by rememberSaveable { mutableStateOf(ol?.foto) }
+    // Endereço da imagem escolhida que ainda está sendo comprimida: guardado, para continuar se a tela girar no meio.
+    var fotoChegando by rememberSaveable { mutableStateOf<String?>(null) }
+    var escolherFoto by rememberSaveable { mutableStateOf(false) }
+    var repete by rememberSaveable(stateSaver = SalvarRepete) { mutableStateOf(rec?.r?.let { Repete(Intervalo.valueOf(it.intervalo), it.cada, it.fim) }) }
+    // Divisão por valores: quem recebeu um centavo a mais em "Dividir o que falta", e com que valor ficou.
+    val comCentavo: SnapshotStateMap<Long, String> = rememberSaveable(saver = salvarMapa) {
+        mutableStateMapOf<Long, String>().apply { if (ol?.modo == ModoDivisao.VALORES.name) original.participacoes.filter { it.sobra > 0 }.forEach { put(it.pessoaId, it.valor.toString()) } }
+    }
     var confirmarApagar by rememberSaveable { mutableStateOf(false) }
     val focoValor = remember { FocusRequester() }
 
@@ -86,6 +111,43 @@ fun FormGasto(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?) {
         when (modo) { ModoDivisao.IGUAL -> 1L; ModoDivisao.VALORES -> digitosParaCentavos(v); ModoDivisao.PARTES -> v.toLongOrNull() ?: 0L }
     }
 
+    /** Quem fica com os centavos que sobram: o que já estava gravado, se a divisão não mudou; senão, quem está na vez. */
+    fun sobras(dados: Dados, total: Long, partes: Map<Long, Long>): Map<Long, Long> {
+        if (modo == ModoDivisao.VALORES) return partes.filter { (p, v) -> v > 0 && comCentavo[p] == v.toString() }.mapValues { 1L }
+        val mesma = rec == null && ol != null && ol.total == total && ol.modo == modo.name && original.participacoes.associate { it.pessoaId to if (modo == ModoDivisao.IGUAL) 1L else it.valor } == partes
+        return if (mesma) Divisao.sobras(total, modo, partes, dados.ordem, original.participacoes.associate { it.pessoaId to it.sobra })
+        else Divisao.distribuirSobra(total, modo, partes, Rodizio.fila(dados.lancamentos, partes.keys, dados.ordem, menos = id))
+    }
+
+    /** Se este gasto se repete, a recorrência a gravar; ou a mensagem do que está errado nela. */
+    fun recorrencia(x: Repete, total: Long): Pair<RecorrenciaEnt?, String?> {
+        val quando = dataHora ?: System.currentTimeMillis(); val dia = diaDe(quando)
+        val base = RecorrenciaEnt(
+            id = rec?.r?.id ?: 0, titulo = titulo.trim(), total = total, modo = modo.name, observacao = observacao.trim().ifEmpty { null },
+            intervalo = x.intervalo.name, cada = x.cada, inicio = dia, minuto = minutoDe(quando), fim = x.fim, foto = foto,
+        )
+        val antes = rec?.r
+        val r = when {
+            // As datas não mudaram: continua contando do mesmo início (um gasto do dia 31 não vira do dia 28).
+            antes != null && antes.intervalo == base.intervalo && antes.cada == base.cada && diaDe(ol!!.dataHora) == dia ->
+                base.copy(inicio = antes.inicio, minuto = antes.minuto, feitas = antes.feitas, ultimo = antes.ultimo, pausada = antes.pausada)
+            antes != null -> base.copy(ultimo = antes.ultimo, minuto = antes.minuto, pausada = antes.pausada)
+            // O gasto que já existe é o primeiro período.
+            ol != null -> base.copy(feitas = 1, ultimo = dia, foto = null)
+            else -> base
+        }
+        val atrasados = r.repeticao().devidas(r.feitas, LocalDate.now()).size
+        val erro = when {
+            r.feitas == 0 && r.ultimo != null && (dia <= r.ultimo || Repeticao.mesmoPeriodo(x.intervalo, LocalDate.ofEpochDay(r.ultimo), LocalDate.ofEpochDay(dia))) ->
+                "O gasto de ${diaCurto(r.ultimo)} já foi lançado nesse período. Escolha uma data mais adiante."
+            x.fim != null && x.fim < dia -> "A data em que termina é antes da data do gasto."
+            !r.pausada && atrasados > MAX_ATRASADOS -> "Com essa data, seriam lançados $atrasados gastos de uma vez. Escolha uma data mais perto de hoje."
+            else -> null
+        }
+        return r to erro
+    }
+    val podeRepetir = rec != null || (eventoId == null && ol?.recorrenciaId == null)
+
     var salvo by remember { mutableStateOf(false) } // um segundo toque em Salvar não grava de novo
     // Num lançamento avulso (não aberto de dentro de um evento), dá para levar para um rolê aberto.
     val podeEscolherEvento = eventoIdInicial == null && ol?.eventoId == null && editavel && d.eventosAbertos.isNotEmpty()
@@ -99,6 +161,7 @@ fun FormGasto(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?) {
 
     fun salvar() {
         if (salvo) return
+        if (fotoChegando != null) { nav.toasts.mostrar("Espere a foto terminar de carregar.", OdTipoToast.Info); return }
         // Lê tudo do estado atual (não de valores calculados numa composição anterior).
         val total = digitosParaCentavos(digitos)
         val erro = when {
@@ -112,20 +175,36 @@ fun FormGasto(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?) {
             entre.isNotEmpty() && modo == ModoDivisao.PARTES && valoresEntre().values.sum() <= 0 -> "Dê pelo menos uma parte a alguém."
             else -> null
         }
-        if (erro != null) { nav.toasts.mostrar(erro, OdTipoToast.Erro); return }
+        val (nova, erroRepete) = repete?.takeIf { podeRepetir }?.let { recorrencia(it, total) } ?: (null to null)
+        (erro ?: erroRepete)?.let { nav.toasts.mostrar(it, OdTipoToast.Erro); return }
         salvo = true
         val pags = if (variosPagadores) pagadores.map { (p, v) -> PagadorEnt(0, p, digitosParaCentavos(v)) }
         else pagadores.keys.map { PagadorEnt(0, it, total) }
-        val parts = valoresEntre().map { (p, v) -> ParticipacaoEnt(0, p, v) }
-        nav.vm.salvarLancamento(
-            LancamentoCompleto(
-                LancamentoEnt(
-                    id = ol?.id ?: 0, tipo = Tipo.GASTO.name, titulo = titulo.trim(), total = total,
-                    dataHora = dataHora ?: System.currentTimeMillis(), eventoId = eventoId, modo = modo.name,
-                ),
-                pags, parts,
+        val partes = valoresEntre()
+        val sobra = sobras(nav.vm.dados.value ?: d, total, partes)
+        val parts = partes.map { (p, v) -> ParticipacaoEnt(0, p, v, sobra[p] ?: 0L) }
+        val gasto = LancamentoCompleto(
+            // Copia do original o que a tela não mostra (a recorrência que o lançou).
+            (ol ?: LancamentoEnt(tipo = Tipo.GASTO.name, titulo = "", total = 0, dataHora = 0)).copy(
+                titulo = titulo.trim(), total = total, dataHora = dataHora ?: System.currentTimeMillis(), eventoId = eventoId, modo = modo.name,
+                observacao = observacao.trim().ifEmpty { null }, foto = foto,
             ),
+            pags, parts,
         )
+        if (nova != null) {
+            val quem = (pags.map { it.pessoaId } + partes.keys).distinct().map { p -> RecorrenciaPessoaEnt(0, p, pags.firstOrNull { it.pessoaId == p }?.centavos, partes[p]) }
+            nav.vm.salvarRecorrencia(RecorrenciaCompleta(nova, quem), primeiro = if (rec == null && ol != null) gasto else null)
+            val proxima = nova.repeticao().proxima(nova.feitas)
+            when {
+                rec != null -> nav.toasts.mostrar("Gasto recorrente atualizado.")
+                ol != null -> nav.toasts.mostrar("Gasto atualizado. ${Repeticao.descrever(repete!!.intervalo, repete!!.cada)}, ele entra de novo.")
+                // Se a data já chegou, quem avisa é o próprio lançamento.
+                proxima != null && proxima > LocalDate.now() -> nav.toasts.mostrar("Gasto recorrente salvo. O primeiro entra em ${diaCurto(proxima.toEpochDay())}.")
+            }
+            nav.voltar()
+            return
+        }
+        nav.vm.salvarLancamento(gasto)
         val aviso = when {
             pags.isEmpty() && parts.isEmpty() -> "Gasto salvo como ainda não pago, com a divisão em aberto."
             pags.isEmpty() -> "Gasto salvo como ainda não pago. Ele gera dívida quando alguém for marcado como pagador."
@@ -137,10 +216,15 @@ fun FormGasto(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?) {
     }
 
     TelaFormulario(
-        if (ol == null) "Novo gasto" else "Editar gasto", nav, if (editavel) ({ salvar() }) else null, habilitado = total > 0,
-        resumo = if (total > 0) resumoGasto(d, total, modo, pagadores.keys, entre.size) else null,
-        preenchido = listOf(titulo, digitos, pagadores.toSortedMap(), entre.toSortedMap(), modo, dataHora, eventoId),
-        acoes = { if (ol != null && editavel) OdBotaoIcone(OdIcones.Lixeira, "Apagar gasto", { confirmarApagar = true }) },
+        when { rec != null -> "Gasto recorrente"; ol == null -> "Novo gasto"; else -> "Editar gasto" }, nav, if (editavel) ({ salvar() }) else null, habilitado = total > 0 && fotoChegando == null,
+        resumo = when {
+            fotoChegando != null -> "Preparando a foto…"
+            total <= 0 -> null
+            podeRepetir && repete != null -> resumoRepete(repete!!, diaDe(dataHora ?: System.currentTimeMillis()), existente = ol != null, rec?.r)
+            else -> resumoGasto(d, total, modo, pagadores.keys, entre.size)
+        },
+        preenchido = listOf(titulo, digitos, pagadores.toSortedMap(), entre.toSortedMap(), modo, dataHora, eventoId, observacao, foto, fotoChegando, repete),
+        acoes = { if (ol != null && editavel) OdBotaoIcone(OdIcones.Lixeira, if (rec != null) "Apagar gasto recorrente" else "Apagar gasto", { confirmarApagar = true }) },
     ) {
             if (!editavel) Nota("Este gasto é de um evento fechado. Reabra o evento para editar.", OdTema.cores.aviso.texto)
             // 1. Título no topo, com o teclado normal já aberto num gasto novo; Enter passa para o valor.
@@ -182,7 +266,7 @@ fun FormGasto(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?) {
                             Text(d.nome(pid), style = OdTema.tipografia.ui, modifier = Modifier.weight(1f))
                             CampoCentavos(pagadores[pid] ?: "", { pagadores[pid] = it })
                         }
-                        FaltaOuSobra(total, soma, completarValores(d, total, pagadores))
+                        FaltaOuSobra(total, soma, completarValores(total, pagadores, pagadores.keys.sortedWith(d.ordem)))
                     }
 
                     // 4. Dividir entre: começa sem ninguém; "Todos" marca todos de uma vez.
@@ -211,17 +295,43 @@ fun FormGasto(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?) {
                             { novo -> modo = novo; entre.keys.toList().forEach { entre[it] = valorInicial(novo) } },
                         )
                         // 6. Prévia ao vivo da parte de cada um.
-                        Previa(d, total, modo, entre) { valoresEntre() }
+                        val valores = valoresEntre()
+                        Previa(
+                            d, total, modo, entre, valores, sobras(d, total, valores),
+                            completarValores(total, entre, Rodizio.fila(d.lancamentos, entre.keys, d.ordem, menos = id)) { extra -> comCentavo.clear(); extra.forEach { comCentavo[it] = entre.getValue(it) } },
+                        )
                     }
 
                     // 7. Data e hora.
-                    CampoDataHora(dataHora, { dataHora = it })
+                    CampoDataHora(
+                        dataHora, { dataHora = it }, comHora = rec == null, podeLimpar = rec == null,
+                        titulo = if (rec != null) "Próximo lançamento" else "Data e hora",
+                    )
                     if (evento != null && !podeEscolherEvento) LinhaValor("Evento", evento.nome, null, icone = OdIcones.Estrela)
+
+                    // 8. O que é opcional: cada um só ocupa espaço depois de um toque.
+                    if (comObservacao) CampoTexto(
+                        observacao, { observacao = it.take(MAX_OBSERVACAO) }, "Observação", dica = "Ex.: faltou a gorjeta", linhas = 5, focar = observacao.isEmpty(),
+                    )
+                    foto?.let { f -> FotoDoGasto(nav, f, aoTrocar = { escolherFoto = true }, aoTirar = { foto = null }, editavel) }
+                    if (podeRepetir) repete?.let { x -> CampoRepetir(x, { repete = it }, podeParar = rec == null) }
+                    ol?.recorrenciaId?.let { d.recorrencias[it] }?.let { c ->
+                        LinhaValor("Gasto recorrente", c.r.descricao(), null, icone = OdIcones.Refazer) { nav.abrir(Tela.FormRecorrencia(c.r.id)) }
+                    }
+                    if (editavel && (!comObservacao || (foto == null && rec == null) || (repete == null && podeRepetir))) Chips {
+                        if (!comObservacao) Chip("Observação", false, { comObservacao = true }, icone = OdIcones.Somar)
+                        if (foto == null && rec == null) Chip(if (fotoChegando != null) "Preparando a foto…" else "Foto", false, { if (fotoChegando == null) escolherFoto = true }, icone = OdIcones.Somar)
+                        if (repete == null && podeRepetir) Chip("Repetir", false, { repete = Repete(Intervalo.MES, 1, null) }, icone = OdIcones.Somar)
+                    }
                 }
             }
     }
+    EscolherFoto(nav, aberto = escolherFoto, aoFechar = { escolherFoto = false }, chegando = fotoChegando, aoChegar = { fotoChegando = it }, aoPronta = { foto = it ?: foto; fotoChegando = null })
 
-    if (confirmarApagar && original != null) OdDialogo(
+    if (confirmarApagar && rec != null) OdDialogo(
+        "Apagar \"${rec.r.titulo}\"?", "Ele para de ser lançado. Os gastos que já entraram continuam.",
+        "Apagar", { confirmarApagar = false; apagarRecorrencia(nav, rec) }, { confirmarApagar = false },
+    ) else if (confirmarApagar && original != null) OdDialogo(
         "Apagar o gasto \"${original.l.titulo}\"?", "Os saldos são recalculados na hora. Dá para desfazer logo depois.",
         "Apagar", { confirmarApagar = false; apagarComDesfazer(nav, original) }, { confirmarApagar = false },
     )
@@ -249,11 +359,14 @@ fun apagarComDesfazer(nav: Nav, c: LancamentoCompleto) {
     nav.toasts.mostrar("$nome apagado.", OdTipoToast.Info, acao = "Desfazer", aoAgir = { nav.vm.salvarLancamento(c) }, duracaoMs = OdMovimento.duracaoToastComAcao.toLong())
 }
 
-/** Ação "dividir o que falta" entre quem está em branco, ou null se não há o que completar. */
-private fun completarValores(d: Dados, total: Long, valores: SnapshotStateMap<Long, String>): (() -> Unit)? {
+/** Ação "dividir o que falta" entre quem está em branco, ou null se não há o que completar. [aoDar] recebe quem ficou com um centavo a mais. */
+private fun completarValores(total: Long, valores: SnapshotStateMap<Long, String>, fila: List<Long>, aoDar: (Set<Long>) -> Unit = {}): (() -> Unit)? {
     val v = valores.mapValues { digitosParaCentavos(it.value) }
     if (v.values.none { it == 0L } || v.values.sum() >= total) return null
-    return { Divisao.completar(total, v, d.ordem).forEach { (p, c) -> if (c > 0) valores[p] = c.toString() } }
+    return {
+        Divisao.completar(total, v, fila).forEach { (p, c) -> if (c > 0) valores[p] = c.toString() }
+        aoDar(Divisao.distribuirSobra(total - v.values.sum(), ModoDivisao.IGUAL, v.filterValues { it == 0L }, fila).keys)
+    }
 }
 
 @Composable
@@ -271,15 +384,15 @@ fun FaltaOuSobra(total: Long, soma: Long, completar: (() -> Unit)? = null) {
 }
 
 @Composable
-private fun Previa(d: Dados, total: Long, modo: ModoDivisao, entre: SnapshotStateMap<Long, String>, valores: () -> Map<Long, Long>) {
-    val v = valores()
-    val partes = Divisao.partes(total, modo, v, d.ordem)
-    val resto = Divisao.quemFicaComOResto(total, modo, v, d.ordem)
+private fun Previa(
+    d: Dados, total: Long, modo: ModoDivisao, entre: SnapshotStateMap<Long, String>, v: Map<Long, Long>, sobras: Map<Long, Long>, completar: (() -> Unit)?,
+) {
+    val partes = Divisao.partes(total, modo, v, d.ordem, sobras)
     OdPainel(titulo = "Parte de cada um") {
         for (pid in entre.keys.sortedWith(d.ordem)) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
             Column(Modifier.weight(1f)) {
                 Text(d.nome(pid), style = OdTema.tipografia.ui)
-                if (pid == resto) Nota("fica com o centavo que sobra")
+                if (modo != ModoDivisao.VALORES) sobras[pid]?.let { Nota(if (it == 1L) "com o centavo que sobra" else "com os $it centavos que sobram") }
             }
             when (modo) {
                 ModoDivisao.VALORES -> CampoCentavos(entre[pid] ?: "", { entre[pid] = it })
@@ -294,10 +407,6 @@ private fun Previa(d: Dados, total: Long, modo: ModoDivisao, entre: SnapshotStat
                 ModoDivisao.IGUAL -> Text(reais(partes[pid] ?: 0), style = OdTema.tipografia.uiMedio.copy(fontWeight = FontWeight.SemiBold))
             }
         }
-        if (modo == ModoDivisao.VALORES) FaltaOuSobra(total, v.values.sum(), completarValores(d, total, entre))
+        if (modo == ModoDivisao.VALORES) FaltaOuSobra(total, v.values.sum(), completar)
     }
 }
-
-/** Ignora toques (usado em formulários de evento fechado). */
-@Composable
-fun Modifier.somenteLeitura(ativo: Boolean): Modifier = if (ativo) this.odClicavel({}, habilitado = false) else this

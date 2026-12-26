@@ -46,10 +46,10 @@ class LogicaTest {
         val o = Ordem(mapOf(10L to "Caio", 11L to "Ana", 12L to "Bia"))
         val p = Divisao.partes(100, ModoDivisao.IGUAL, mapOf(10L to 1L, 11L to 1L, 12L to 1L), o)
         assertEquals(100L, p.values.sum())
-        assertEquals(34L, p[11L]) // Ana, a primeira em ordem alfabética, fica com o centavo que sobra
+        assertEquals(34L, p[11L]) // sem escolha gravada, vale a regra antiga: Ana, a primeira em ordem alfabética
         assertEquals(33L, p[10L]); assertEquals(33L, p[12L])
-        assertEquals(11L, Divisao.quemFicaComOResto(100, ModoDivisao.IGUAL, mapOf(10L to 1L, 11L to 1L, 12L to 1L), o))
-        assertEquals(null, Divisao.quemFicaComOResto(99, ModoDivisao.IGUAL, mapOf(10L to 1L, 11L to 1L, 12L to 1L), o))
+        assertEquals(mapOf(11L to 1L), Divisao.sobras(100, ModoDivisao.IGUAL, mapOf(10L to 1L, 11L to 1L, 12L to 1L), o))
+        assertEquals(emptyMap<Long, Long>(), Divisao.sobras(99, ModoDivisao.IGUAL, mapOf(10L to 1L, 11L to 1L, 12L to 1L), o))
     }
 
     @Test fun divisaoPorPartesEValores() {
@@ -73,7 +73,9 @@ class LogicaTest {
             val pagos = pagadores.associateWith { total / pagadores.size }.toMutableMap()
             pagos[pagadores.first()] = pagos.getValue(pagadores.first()) + total - pagos.values.sum()
             val l = Lancamento(1, Tipo.GASTO, "x", total, 0, null, modo, pagos, entre.associateWith { 1L + r.nextInt(3) })
-            val partes = Divisao.partes(total, modo, l.participantes, o)
+            // Metade com o centavo gravado pelo rodízio, metade pela regra antiga.
+            .let { if (it.total % 2 == 0L) it else it.copy(sobras = Divisao.distribuirSobra(total, modo, it.participantes, pessoas.shuffled(r))) }
+            val partes = Divisao.partes(l, o)
             assertEquals(total, partes.values.sum())
             val movs = Divisao.movimentos(l, o)
             // O que cada participante deve, somado ao que ele mesmo pagou da própria parte, é a parte dele.

@@ -36,6 +36,10 @@ import io.github.andrexagris.opendesign.OdVazio
 import io.github.andrexagris.opendesign.odClicavel
 import io.github.andrexagris.rachaconta.dados.Dados
 import io.github.andrexagris.rachaconta.dados.EventoEnt
+import io.github.andrexagris.rachaconta.dados.Lembrete
+import io.github.andrexagris.rachaconta.dados.diasDeDivida
+import io.github.andrexagris.rachaconta.dados.idade
+import androidx.compose.ui.platform.LocalContext
 
 @Composable
 fun TelaInicio(d: Dados, nav: Nav, barra: @Composable () -> Unit) {
@@ -96,6 +100,7 @@ fun TelaInicio(d: Dados, nav: Nav, barra: @Composable () -> Unit) {
                     meus.isEmpty() -> OdAjuda("Tudo acertado com você na conta geral. Toque em + para lançar um gasto.")
                     else -> {
                         OdTituloSecao("Saldos com você")
+                        val prazo = Lembrete.prazo(LocalContext.current)
                         PainelLista {
                             for (s in meus.sortedByDescending { it.centavos }) {
                                 val outro = if (s.devedor == eu) s.credor else s.devedor
@@ -104,6 +109,8 @@ fun TelaInicio(d: Dados, nav: Nav, barra: @Composable () -> Unit) {
                                     d.nome(outro),
                                     (if (meDeve) "te deve" else "você deve") + porQue(s),
                                     reais(s.centavos), if (meDeve) corReceber() else corPagar(),
+                                    // Com o lembrete ligado, a idade das dívidas que passaram do prazo.
+                                    etiqueta = prazo?.let { p -> s.diasDeDivida().takeIf { it >= p }?.let { "Dívida antiga: ${idade(it)}" } },
                                 ) { nav.abrir(Tela.Pessoa(outro)) }
                             }
                         }

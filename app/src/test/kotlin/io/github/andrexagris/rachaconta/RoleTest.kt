@@ -30,7 +30,7 @@ class RoleTest : BaseTelas() {
         tocar("Praia", true); esperar { existe("Fechar evento") }; tocar("Fechar evento"); foto("role-fechar"); tocar("Fechar evento", indice = 1); esperar("fechado") { d().eventos.all { it.fechado } }
         // 200,00 em três partes: 66,68 / 66,66 / 66,66 no total, sem perder centavo; Bruno pagou 10,00.
         val liq = d().liqGeral; assertEquals(0L, liq.values.sum())
-        assertEquals(20000L, d().lancamentos.sumOf { it.total }); assertEquals(liq.getValue(id("Bruno")), 1000L - d().lancamentos.sumOf { l -> io.github.andrexagris.rachaconta.logica.Divisao.partes(l.total, l.modo, l.participantes, d().ordem)[id("Bruno")]!! })
+        assertEquals(20000L, d().lancamentos.sumOf { it.total }); assertEquals(liq.getValue(id("Bruno")), 1000L - d().lancamentos.sumOf { l -> io.github.andrexagris.rachaconta.logica.Divisao.partes(l, d().ordem)[id("Bruno")]!! })
         tocar("Voltar"); esperar { existe("Bruno") && existe("Praia", true) }; foto("role-inicio")
         tocar("Bruno", true); tocar("Cobrar", true); esperar { existe("Oi, Bruno! Ficou", true) }; foto("role-cobrar")
     }

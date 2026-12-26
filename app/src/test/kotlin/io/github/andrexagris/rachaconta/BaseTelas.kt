@@ -51,13 +51,14 @@ abstract class BaseTelas {
         val campo = Banco::class.java.getDeclaredField("instancia").apply { isAccessible = true }
         // Sem fechar: a tela do teste ainda pode estar lendo. Cada teste usa uma pasta de dados só dele.
         campo.set(null, null)
+        // O FileProvider também guarda, para o processo todo, a pasta do primeiro teste.
+        (androidx.core.content.FileProvider::class.java.getDeclaredField("sCache").apply { isAccessible = true }.get(null) as MutableMap<*, *>).clear()
+        // E a fábrica de ViewModel, a primeira Application.
+        androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory::class.java.getDeclaredField("_instance").apply { isAccessible = true }.set(null, null)
         RuntimeEnvironment.getApplication().deleteDatabase("rachaconta.db")
     }
 
-    /**
-     * Abre já o banco deste teste. A fábrica de ViewModel do Android guarda a primeira Application do processo: se o app
-     * abrisse o banco, todo teste que começa vazio usaria a pasta do primeiro teste, com os dados dele.
-     */
+    /** Abre já o banco deste teste. */
     @Before fun bancoNovo() { limparInstancia(); dao }
     @After fun fecharBanco() = limparInstancia()
 

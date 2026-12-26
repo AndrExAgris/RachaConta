@@ -187,10 +187,12 @@ fun CampoTexto(
     focar: Boolean = false,
     /** Enter no teclado: em geral, passa o foco para o próximo campo. */
     aoEnter: (() -> Unit)? = null,
+    /** Mais de uma: o campo cresce até este número de linhas, e Enter pula linha. */
+    linhas: Int = 1,
 ) {
     if (focar) LaunchedEffect(Unit) { foco.requestFocus() }
     OutlinedTextField(
-        value = valor, onValueChange = aoMudar, modifier = modifier.fillMaxWidth().focusRequester(foco).areaDeCampo(), singleLine = true,
+        value = valor, onValueChange = aoMudar, modifier = modifier.fillMaxWidth().focusRequester(foco).areaDeCampo(), singleLine = linhas == 1, maxLines = linhas,
         keyboardActions = KeyboardActions(onNext = { aoEnter?.invoke() }, onDone = { aoEnter?.invoke() }),
         label = { Text(rotulo) },
         placeholder = if (dica != null) ({ Text(dica, color = OdTema.cores.texto3) }) else null,
@@ -199,7 +201,7 @@ fun CampoTexto(
         keyboardOptions = KeyboardOptions(
             keyboardType = teclado,
             capitalization = if (teclado == KeyboardType.Text) KeyboardCapitalization.Sentences else KeyboardCapitalization.None,
-            imeAction = ImeAction.Next,
+            imeAction = if (linhas == 1) ImeAction.Next else ImeAction.Default,
         ),
     )
 }
@@ -322,7 +324,12 @@ fun iconeTipo(t: Tipo): ImageVector = when (t) {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CampoDataHora(valor: Long?, aoMudar: (Long?) -> Unit, comHora: Boolean = true, rotuloVazio: String = "Agora") {
+fun CampoDataHora(
+    valor: Long?, aoMudar: (Long?) -> Unit, comHora: Boolean = true, rotuloVazio: String = "Agora",
+    titulo: String = if (comHora) "Data e hora" else "Data",
+    /** Falso: sempre tem uma data, sem o botão de voltar para [rotuloVazio]. */
+    podeLimpar: Boolean = true,
+) {
     var passo by remember { mutableStateOf(0) } // 0 fechado, 1 data, 2 hora
     var dia by remember { mutableStateOf(0L) }
     val c = OdTema.cores
@@ -331,13 +338,13 @@ fun CampoDataHora(valor: Long?, aoMudar: (Long?) -> Unit, comHora: Boolean = tru
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(if (comHora) "Data e hora" else "Data", style = OdTema.tipografia.titleSm, color = c.texto)
+            Text(titulo, style = OdTema.tipografia.titleSm, color = c.texto)
             Text(
                 if (valor == null) "$rotuloVazio · toque para mudar" else if (comHora) dataHora(valor) else data(valor),
                 style = OdTema.tipografia.uiPequeno, color = c.texto2,
             )
         }
-        if (valor != null) TextButton(onClick = { aoMudar(null) }) { Text(rotuloVazio) }
+        if (valor != null && podeLimpar) TextButton(onClick = { aoMudar(null) }) { Text(rotuloVazio) }
     }
     val base = valor ?: System.currentTimeMillis()
     if (passo == 1) {
