@@ -3,6 +3,7 @@ package io.github.andrexagris.rachaconta.dados
 import android.app.Application
 import android.content.Context
 import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.andrexagris.rachaconta.logica.Selecao
@@ -175,7 +176,8 @@ class EstadoApp(app: Application) : AndroidViewModel(app) {
     /** Lança o que já venceu. Chamado ao abrir ou voltar para o app e depois de mudar uma recorrência. */
     fun lancarRecorrentes() = rodar { lancarVencidos() }
     private suspend fun lancarVencidos() {
-        val n = dao.lancarRecorrentes(hoje())
+        // Um modelo com defeito não pode impedir o app de abrir.
+        val n = try { dao.lancarRecorrentes(hoje()) } catch (e: CancellationException) { throw e } catch (e: Exception) { filaAvisos.send(Aviso("Não deu para lançar os gastos recorrentes.", erro = true)); return }
         if (n > 0) filaAvisos.send(Aviso(if (n == 1) "1 gasto recorrente lançado." else "$n gastos recorrentes lançados."))
     }
     /** [primeiro]: o gasto que já é o primeiro período (ao tornar recorrente um gasto que existe). */
@@ -228,7 +230,10 @@ class EstadoApp(app: Application) : AndroidViewModel(app) {
         val codigo = dao.codigoDoEvento(eventoId) { UUID.randomUUID().toString() }
         val d = dao.tudo().paraDados()
         val r = d.paraArquivo(eventoId, codigo, meuNome)
-        arquivoParaMandar(contexto, r.nome, Arquivos.EXTENSAO_ROLE).also { f -> f.outputStream().use { Arquivos.escreverRole(contexto, r, it) } }
+        arquivoParaMandar(contexto, r.nome, Arquivos.EXTENSAO_ROLE).also { f ->
+            f.outputStream().use { Arquivos.escreverRole(contexto, r, it) }
+            if (f.length() > Arquivos.MAX_ROLE) { f.delete(); throw IllegalArgumentException("Este rolê tem fotos demais para mandar num arquivo só. Use o PDF ou tire algumas fotos.") }
+        }
     }
 
     private val _recebido = MutableStateFlow<RoleRecebido?>(null)
@@ -277,26 +282,53 @@ class EstadoApp(app: Application) : AndroidViewModel(app) {
     }
     fun desfazerRole(i: RoleImportado) = rodar { dao.desfazerRole(i) }
 
-    // Backup
-    suspend fun exportar(uri: Uri) = withContext(Dispatchers.IO) {
-        val b = dao.tudo()
-        (contexto.contentResolver.openOutputStream(uri, "wt") ?: error("sem arquivo")).use { Arquivos.escreverBackup(contexto, b, it) }
-    }
+    // Backup. Tudo roda aqui, e não na tela: girar o celular ou trocar de aba no meio não deixa um arquivo pela metade.
+    private val guardaBackup = app.getSharedPreferences("backup", Context.MODE_PRIVATE)
+    private val _ultimoBackup = MutableStateFlow(guardaBackup.getLong("ultimo", 0L))
+    /** Quando foi salvo o último backup (0: nunca). */
+    val ultimoBackup: StateFlow<Long> = _ultimoBackup
 
-    /** Troca todos os dados pelos do backup, numa transação só. Devolve os dados de antes, para desfazer, e quantas fotos faltaram. */
-    suspend fun importar(x: BackupLido): Pair<Backup, Int> {
-        val (b, faltaram) = withContext(Dispatchers.IO) {
-            val usadas = x.b.fotosUsadas()
-            val fotos = Arquivos.trazerFotos(contexto, x.arquivo, usadas, recomprimir = false)
-            x.b.copy(
-                lancamentos = x.b.lancamentos.map { it.copy(foto = fotos[it.foto]) }, recorrencias = x.b.recorrencias.map { it.copy(foto = fotos[it.foto]) },
-            ) to usadas.size - fotos.size
+    fun exportar(uri: Uri) = rodar {
+        try {
+            withContext(Dispatchers.IO) {
+                val b = dao.tudo()
+                (contexto.contentResolver.openOutputStream(uri, "wt") ?: throw java.io.IOException()).use { Arquivos.escreverBackup(contexto, b, it) }
+            }
+            _ultimoBackup.value = System.currentTimeMillis(); guardaBackup.edit().putLong("ultimo", _ultimoBackup.value).apply()
+            avisar("Backup salvo.")
+        } catch (e: CancellationException) { throw e } catch (e: Exception) {
+            // Um arquivo pela metade pareceria um backup bom.
+            withContext(Dispatchers.IO) { try { DocumentsContract.deleteDocument(contexto.contentResolver, uri) } catch (x: Exception) { false } }
+            filaAvisos.send(Aviso("Não deu para salvar o backup nesse lugar.", erro = true))
         }
-        val antes = dao.trocarTudo(b)
-        descartarBackup(); lancarRecorrentes()
-        return antes to faltaram
     }
-    suspend fun desfazerImportacao(antes: Backup) { dao.trocarTudo(antes) }
+    suspend fun avisar(texto: String) = filaAvisos.send(Aviso(texto))
+
+    /** O que havia antes de importar um backup, enquanto dá para desfazer. */
+    class Importado(val antes: Backup, val fotosFaltando: Int)
+    private val _importado = MutableStateFlow<Importado?>(null)
+    val importado: StateFlow<Importado?> = _importado
+
+    /** Troca todos os dados pelos do backup, numa transação só. */
+    fun importar(x: BackupLido) = rodar {
+        if (_backup.value !== x) return@rodar // segundo toque
+        _backup.value = null
+        try {
+            val usadas = x.b.fotosUsadas()
+            val fotos = withContext(Dispatchers.IO) { Arquivos.trazerFotos(contexto, x.arquivo, usadas, recomprimir = false) }
+            val antes = dao.trocarTudo(
+                x.b.copy(lancamentos = x.b.lancamentos.map { it.copy(foto = fotos[it.foto]) }, recorrencias = x.b.recorrencias.map { it.copy(foto = fotos[it.foto]) }),
+            )
+            Lembrete.esquecerAvisos(contexto)
+            _importado.value = Importado(antes, usadas.size - fotos.size)
+            lancarVencidos()
+        } catch (e: CancellationException) { throw e
+        } catch (e: SemEspaco) { filaAvisos.send(Aviso("${e.message} Nada foi importado.", erro = true))
+        } catch (e: Exception) { filaAvisos.send(Aviso("O backup está danificado e não foi importado. Seus dados continuam como estavam.", erro = true))
+        } finally { x.arquivo.delete() }
+    }
+    fun desfazerImportacao() = rodar { _importado.value?.let { dao.trocarTudo(it.antes); Lembrete.esquecerAvisos(contexto) }; _importado.value = null }
+    fun esquecerImportacao() { _importado.value = null }
 }
 
 /** Pasta de arquivos temporários (na área que o Android pode limpar). */

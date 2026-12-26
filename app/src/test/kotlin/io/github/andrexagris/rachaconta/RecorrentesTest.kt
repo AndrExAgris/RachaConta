@@ -59,6 +59,13 @@ class RecorrentesTest : BaseTelas() {
         assertEquals(b.paraDados().liqGeral, solto.paraDados().liqGeral)
     }
 
+    /** Um modelo impossível, vindo de um backup mexido à mão, não derruba o app. */
+    @Test fun modeloSemDivisaoNaoTrava() = runBlocking {
+        dao.restaurar(Exemplo.backup(Exemplo.pessoas.take(3)))
+        for (m in listOf("IGUAL", "PARTES", "VALORES")) dao.salvarRecorrencia(RecorrenciaCompleta(RecorrenciaEnt(titulo = m, total = 100, modo = m, intervalo = "DIA", inicio = dia("2026-12-01")), if (m == "PARTES") listOf(RecorrenciaPessoaEnt(0, 2, valor = 0)) else emptyList()))
+        assertEquals(6, dao.lancarRecorrentes(dia("2026-12-02"))); assertTrue(d().liqGeral.values.all { it == 0L })
+    }
+
     @Test fun pessoaDeRecorrenciaNaoPodeSerApagada() = runBlocking {
         dao.restaurar(Exemplo.backup(Exemplo.pessoas.take(4)).comSobrasGravadas()); dao.salvarRecorrencia(aluguel("2030-01-01"))
         assertTrue(d().temHistorico(3)); assertTrue(!d().temHistorico(4))

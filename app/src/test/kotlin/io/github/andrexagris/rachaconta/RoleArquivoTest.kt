@@ -57,6 +57,12 @@ class RoleArquivoTest : BaseTelas() {
         dao.desfazerRole(feito); assertEquals(3, d().pessoas.size); assertTrue(d().eventos.isEmpty() && d().lancamentos.isEmpty())
     }
 
+    /** Todo rolê que o app consegue mandar, o app consegue ler. */
+    @Test fun rolesDaVersaoAnteriorVaoEVoltam() {
+        val d = io.github.andrexagris.rachaconta.dados.lerBackup(javaClass.getResource("/v0.5.0/backup-v0.5.0.json")!!.readText()).paraDados()
+        assertTrue(d.eventos.isNotEmpty()); for (e in d.eventos) d.paraArquivo(e.id, "x", "Meu nome").let { assertEquals(it, lerRole(texto(it))) }
+    }
+
     @Test fun nomeQueJaExisteViraOutroNome() {
         val aqui = Exemplo.cheio.paraDados(); val r = role
         assertEquals("Ana (2)", aqui.nomesNovos(r, emptyMap()).getValue(1)); assertEquals("André", aqui.nomesNovos(r, emptyMap()).getValue(0)); assertEquals(5, aqui.sugerirLigacoes(r).size)

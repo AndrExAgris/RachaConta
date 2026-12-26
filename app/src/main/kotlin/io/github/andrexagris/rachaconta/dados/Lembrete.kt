@@ -59,6 +59,9 @@ object Lembrete {
         agendar(c)
     }
 
+    /** Os dados foram trocados por outros: os avisos já dados eram de outras pessoas. */
+    fun esquecerAvisos(c: Context) = prefs(c).edit().apply { prefs(c).all.keys.filter { it.startsWith("aviso-") }.forEach { remove(it) } }.apply()
+
     /** Agenda (ou cancela) a conferência diária. Chamar de novo não reinicia a contagem de uma já agendada. */
     fun agendar(c: Context) {
         val agenda = c.getSystemService(JobScheduler::class.java)

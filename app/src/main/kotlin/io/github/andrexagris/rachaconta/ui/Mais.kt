@@ -18,7 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import io.github.andrexagris.opendesign.OdDialogo
@@ -32,7 +32,7 @@ import io.github.andrexagris.opendesign.OdTema
 import io.github.andrexagris.opendesign.OdTipoToast
 import io.github.andrexagris.rachaconta.dados.Dados
 import io.github.andrexagris.rachaconta.BuildConfig
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -40,23 +40,9 @@ import java.util.Locale
 /** Mais: gastos recorrentes, lembrete, cobranças, arquivos, Aparência (do Open Design) e Sobre. */
 @Composable
 fun TelaMais(d: Dados, prefs: OdPreferencias, aoMudarPrefs: (OdPreferencias) -> Unit, nav: Nav, barra: @Composable () -> Unit) {
-    val contexto = LocalContext.current
-    val escopo = rememberCoroutineScope()
-    val guarda = remember { contexto.getSharedPreferences("backup", android.content.Context.MODE_PRIVATE) }
-    var ultimo by remember { mutableStateOf(guarda.getLong("ultimo", 0L)) }
+    val ultimo by nav.vm.ultimoBackup.collectAsStateWithLifecycle()
 
-    val exportar = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        escopo.launch {
-            try {
-                nav.vm.exportar(uri)
-                ultimo = System.currentTimeMillis(); guarda.edit().putLong("ultimo", ultimo).apply()
-                nav.toasts.mostrar("Backup salvo.")
-            } catch (e: Exception) {
-                nav.toasts.mostrar("Não deu para salvar o backup nesse lugar.", OdTipoToast.Erro)
-            }
-        }
-    }
+    val exportar = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri -> if (uri != null) nav.vm.exportar(uri) }
     // Qualquer tipo de arquivo: cada app guarda o .rachaconta com um tipo diferente. O conteúdo é conferido ao abrir.
     val abrir = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) nav.vm.abrirArquivo(uri) }
 
@@ -86,36 +72,30 @@ fun TelaMais(d: Dados, prefs: OdPreferencias, aoMudarPrefs: (OdPreferencias) -> 
     }
 }
 
+private const val TEMPO_DESFAZER = 30_000L
+
 /** Confirmação antes de trocar todos os dados pelos de um backup. */
 @Composable
 fun ConfirmarBackup(d: Dados, nav: Nav) {
     val lido by nav.vm.backup.collectAsStateWithLifecycle()
-    val escopo = rememberCoroutineScope()
-    var importando by remember { mutableStateOf(false) }
+    val importado by nav.vm.importado.collectAsStateWithLifecycle()
+    LaunchedEffect(importado) {
+        val feito = importado ?: return@LaunchedEffect
+        nav.voltarAoInicio()
+        nav.toasts.mostrar(
+            "Dados importados." + when (feito.fotosFaltando) { 0 -> ""; 1 -> " 1 foto não pôde ser lida."; else -> " ${feito.fotosFaltando} fotos não puderam ser lidas." },
+            acao = "Desfazer", aoAgir = { nav.vm.desfazerImportacao() }, duracaoMs = TEMPO_DESFAZER,
+        )
+        // Se a tela girar antes, o aviso volta com o Desfazer.
+        delay(TEMPO_DESFAZER); nav.vm.esquecerImportacao()
+    }
     val x = lido ?: return
-    if (importando) return
     val b = x.b; val fotos = b.fotosUsadas().size
     OdDialogo(
         "Substituir todos os dados?",
         "O arquivo tem ${plural(b.pessoas.size, "pessoa", "pessoas")}, ${plural(b.eventos.size, "evento", "eventos")}, ${plural(b.lancamentos.size, "lançamento", "lançamentos")}" +
             (if (fotos > 0) " e ${plural(fotos, "foto", "fotos")}" else "") + ". Eles entram no lugar dos dados atuais (${plural(d.pessoas.size, "pessoa", "pessoas")} e ${plural(d.lancamentos.size, "lançamento", "lançamentos")}). Dá para desfazer logo depois.",
-        "Substituir",
-        {
-            importando = true
-            escopo.launch {
-                try {
-                    val (antes, faltaram) = nav.vm.importar(x)
-                    nav.voltarAoInicio()
-                    nav.toasts.mostrar(
-                        "Dados importados." + if (faltaram > 0) " ${plural(faltaram, "foto não pôde", "fotos não puderam")} ser lida${if (faltaram > 1) "s" else ""}." else "",
-                        acao = "Desfazer", aoAgir = { escopo.launch { nav.vm.desfazerImportacao(antes) } }, duracaoMs = 30_000,
-                    )
-                } catch (e: Exception) {
-                    nav.vm.descartarBackup()
-                    nav.toasts.mostrar("O backup está danificado e não foi importado. Seus dados continuam como estavam.", OdTipoToast.Erro)
-                } finally { importando = false }
-            }
-        },
+        "Substituir", { nav.vm.importar(x) },
         { nav.vm.descartarBackup() }, destrutivo = true,
     )
 }

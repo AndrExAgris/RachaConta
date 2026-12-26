@@ -36,6 +36,19 @@ Item por item da seção 3 contra o app, e as contas de cada tela nova.
 - O rodízio podia deixar alguém dois ou mais centavos à frente dos outros, porque só olhava quando cada um recebeu pela última vez. Virou uma fila: num grupo que não muda, ninguém fica mais de um centavo à frente (teste com 400 gastos).
 - Conferido sem achar problema: canal removido do banco, do backup e das telas; nada de Pix com valor ou QR Code; nenhum gasto da 0.5.0 muda de valor; o mesmo período não entra duas vezes; o rolê repetido avisa; sem travessão nos textos.
 
+### Rodada 2: erros e dados
+
+Arquivos inválidos, cortados e adulterados, falta de espaço, girar ou sair no meio, dados antigos.
+
+- Girar o celular ou trocar de aba enquanto o backup era salvo podia deixar um arquivo pela metade, sem aviso. Salvar e importar agora rodam fora da tela, e um backup que falha é apagado do lugar.
+- Girar durante a importação de um backup podia perder o Desfazer. Ele agora fica guardado fora da tela por 30 segundos.
+- Sem espaço para as fotos, a importação seguia sem elas. Agora para e avisa, e os dados de antes ficam como estavam.
+- Um rolê com muitas fotos passava do limite de quem recebe. O app avisa ao mandar.
+- Um gasto com data antes de 1970 (o calendário aceita desde 1900) fazia o rolê ser recusado por quem recebe.
+- Um gasto recorrente com defeito, vindo de um backup mexido à mão, poderia fechar o app toda vez que abrisse. Agora só avisa.
+- Trocar os dados por um backup zera os avisos já dados do lembrete, que eram de outras pessoas.
+- Conferido sem achar problema: 20 formas de rolê adulterado, arquivo vazio, cortado, que incha ao abrir e JSON muito aninhado são recusados com mensagem; foto falsa ou grande demais fica de fora; os rolês de um backup da 0.5.0 vão e voltam iguais.
+
 # Histórico: 15 ciclos de crítica e melhoria (versão 0.5.0)
 
 Início: 25/12/2026 13:33 UTC. Ponto de volta: tag `pre-melhorias`. Versão de partida: 0.4.0 (versionCode 5).

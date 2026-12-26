@@ -10,6 +10,7 @@ import android.graphics.Paint
 import android.media.ExifInterface
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.util.UUID
 
@@ -43,7 +44,7 @@ object Fotos {
     fun gravar(contexto: Context, jpeg: ByteArray): String {
         val nome = nomeNovo()
         val meio = File(pasta(contexto), "$nome.tmp")
-        try { meio.writeBytes(jpeg); check(meio.renameTo(arquivo(contexto, nome))) } finally { meio.delete() }
+        try { meio.writeBytes(jpeg); if (!meio.renameTo(arquivo(contexto, nome))) throw SemEspaco() } catch (e: IOException) { throw SemEspaco() } finally { meio.delete() }
         return nome
     }
 
@@ -104,6 +105,9 @@ object Fotos {
         pasta(contexto).listFiles().orEmpty().filter { it.name !in usadas && agora - it.lastModified() > UM_DIA }.forEach { it.delete() }
     }
 }
+
+/** Não deu para gravar uma foto: o que estava sendo feito para, em vez de seguir sem ela. */
+class SemEspaco : IllegalArgumentException("Falta espaço no celular para guardar as fotos.")
 
 /** Os nomes de todas as fotos em uso. */
 fun Backup.fotosUsadas(): Set<String> = (lancamentos.mapNotNull { it.foto } + recorrencias.mapNotNull { it.foto }).toSet()

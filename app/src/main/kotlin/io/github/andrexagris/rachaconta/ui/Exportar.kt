@@ -27,10 +27,12 @@ import io.github.andrexagris.rachaconta.dados.arquivoParaMandar
 import io.github.andrexagris.rachaconta.logica.Relatorio
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import kotlin.coroutines.EmptyCoroutineContext
 
 enum class FormatoRole(val nome: String, val extensao: String, val mime: String, val explica: String) {
     PDF("PDF", ".pdf", "application/pdf", "Resumo com quem pagou, a parte de cada um e o acerto, em folhas para ler ou imprimir."),
@@ -80,11 +82,11 @@ fun MenuExportar(d: Dados, nav: Nav, e: EventoEnt, aoFechar: () -> Unit) {
     val nomeRepetido = nome.isNotBlank() && d.pessoas.any { !it.eu && it.nome.trim().equals(nome.trim(), ignoreCase = true) }
     val pronto = nome.isNotBlank() && !nome.trim().equals("Eu", ignoreCase = true) && !nomeRepetido
 
-    fun fazer(depois: suspend (File) -> Unit) {
+    fun fazer(ateOFim: Boolean = false, depois: suspend (File) -> Unit) {
         if (gerando) return
         gerando = true
         if (pedirNome) guarda.edit().putString("nome", nome.trim()).apply()
-        escopo.launch {
+        escopo.launch(if (ateOFim) NonCancellable else EmptyCoroutineContext) {
             try { depois(gerar(contexto, nav, d, e, formato, nome.trim())); aoFechar() }
             catch (x: CancellationException) { throw x }
             catch (x: IllegalArgumentException) { nav.toasts.mostrar(x.message ?: "Não deu para gerar o arquivo.", OdTipoToast.Erro); aoFechar() }
@@ -94,9 +96,10 @@ fun MenuExportar(d: Dados, nav: Nav, e: EventoEnt, aoFechar: () -> Unit) {
         }
     }
     val salvar = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(formato.mime)) { uri ->
-        if (uri != null) fazer { arq ->
+        // Girar a tela no meio não deixa o arquivo salvo pela metade.
+        if (uri != null) fazer(ateOFim = true) { arq ->
             withContext(Dispatchers.IO) { (contexto.contentResolver.openOutputStream(uri, "wt") ?: throw IOException()).use { s -> arq.inputStream().use { it.copyTo(s) } } }
-            nav.toasts.mostrar("Arquivo salvo.")
+            nav.vm.avisar("Arquivo salvo.")
         }
     }
 

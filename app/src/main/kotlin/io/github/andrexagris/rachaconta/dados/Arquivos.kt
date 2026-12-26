@@ -115,8 +115,8 @@ object Arquivos {
                 }
             }
         } catch (e: IOException) {
-            // Sem espaço ou arquivo ilegível: quem chama compara quantas vieram.
-        }
+            // Arquivo ilegível: quem chama compara quantas vieram.
+        } catch (e: SemEspaco) { saida.values.forEach { Fotos.arquivo(contexto, it).delete() }; throw e }
         return saida
     }
 

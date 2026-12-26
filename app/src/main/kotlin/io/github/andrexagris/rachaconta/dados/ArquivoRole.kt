@@ -95,7 +95,7 @@ fun lerRole(texto: String): RoleArquivo {
     require(r.app == "RachaConta" && r.tipo == "role") { "Este arquivo não é um rolê do Racha Conta." }
     require(r.versao <= RoleArquivo.VERSAO) { "Este rolê é de uma versão mais nova do app. Atualize o Racha Conta e tente de novo." }
     require(r.pessoas.size <= MAX_PESSOAS && r.lancamentos.size <= MAX_LANCAMENTOS) { "Este rolê é grande demais para importar." }
-    val datas = 0L..32_503_680_000_000L // de 1970 a 3000
+    val datas = -2_208_988_800_000L..32_503_680_000_000L // de 1900 a 3000
     val quem = r.pessoas.indices
     fun pessoasCertas(ps: List<RolePessoa>) = ps.all { it.pessoa in quem } && ps.distinctBy { it.pessoa }.size == ps.size
     fun lancamentoCerto(l: RoleLancamento): Boolean {
