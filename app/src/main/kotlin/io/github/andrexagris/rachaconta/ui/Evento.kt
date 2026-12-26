@@ -82,7 +82,7 @@ fun TelaEvento(d: Dados, nav: Nav, id: Long) {
         e.nome, aoVoltar = { nav.voltar() }, toasts = nav.toasts,
         acoes = {
             if (aberto) OdBotaoIcone(OdIcones.Ajustes, "Editar evento", { nav.abrir(Tela.FormEvento(id)) }, navega = true)
-            if (lancs.isNotEmpty()) OdBotaoIcone(OdIcones.Copiar, "Exportar ou mandar o rolê", { dialogo = "exportar" })
+            if (lancs.isNotEmpty()) OdBotaoIcone(Icones.Compartilhar, "Exportar ou mandar o rolê", { dialogo = "exportar" })
             OdBotaoIcone(OdIcones.Lixeira, "Apagar evento", { dialogo = "apagar" })
         },
     ) { p ->

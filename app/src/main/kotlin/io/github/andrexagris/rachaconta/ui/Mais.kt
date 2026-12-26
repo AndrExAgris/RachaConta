@@ -1,5 +1,8 @@
 package io.github.andrexagris.rachaconta.ui
 
+import io.github.andrexagris.opendesign.OdEspacos
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.padding
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Build
@@ -56,10 +59,10 @@ fun TelaMais(d: Dados, prefs: OdPreferencias, aoMudarPrefs: (OdPreferencias) -> 
             LembreteDeDivida(nav)
         }
         OdGrupoConfig("Arquivos") {
-            OdLinhaAcao("Importar rolê recebido", { abrir.launch(arrayOf("*/*")) }, icone = OdIcones.Usuarios, descricao = "Abre um arquivo .rachaconta que alguém te mandou. Você vê uma prévia antes.")
+            OdLinhaAcao("Importar rolê recebido", { abrir.launch(arrayOf("*/*")) }, icone = Icones.Abrir, descricao = "Abre um arquivo .rachaconta que alguém te mandou. Você vê uma prévia antes.")
             OdLinhaAcao("Exportar dados", {
                 exportar.launch("racha-conta-" + SimpleDateFormat("dd-MM-yyyy", Locale.forLanguageTag("pt-BR")).format(Date()) + ".zip")
-            }, icone = OdIcones.Copiar, descricao = "Salva tudo num arquivo, com as fotos, para guardar ou levar a outro celular. " + if (ultimo == 0L) "Nenhum backup feito ainda." else "Último: ${quando(ultimo)}.")
+            }, icone = Icones.Salvar, descricao = "Salva tudo num arquivo, com as fotos, para guardar ou levar a outro celular. " + if (ultimo == 0L) "Nenhum backup feito ainda." else "Último: ${quando(ultimo)}.")
             OdLinhaAcao("Importar dados", { abrir.launch(arrayOf("*/*")) },
                 icone = OdIcones.Restaurar, descricao = "Substitui todos os dados pelos de um backup.")
         }
@@ -114,7 +117,7 @@ private fun LembreteDeDivida(nav: Nav) {
         if (ligar && !pode && Build.VERSION.SDK_INT >= 33) pedir.launch(android.Manifest.permission.POST_NOTIFICATIONS)
     }, descricao = "Avisa quando uma dívida entre você e alguém, na conta geral, passa do prazo. Vale para o que te devem e o que você deve.", icone = OdIcones.Notificacoes)
     prazo?.let { p ->
-        OdLinhaContador("Prazo", p, { mudar(it) }, descricao = "dias; segure para mudar de 10 em 10", min = 1, max = Lembrete.MAX_DIAS)
+        OdLinhaContador("Prazo em dias", p, { mudar(it) }, Modifier.padding(horizontal = OdEspacos.e4, vertical = OdEspacos.e2), descricao = "Segure para mudar de 10 em 10", min = 1, max = Lembrete.MAX_DIAS)
         if (!pode) OdLinhaAcao("As notificações estão desligadas", {
             try { contexto.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, contexto.packageName)) }
             catch (e: ActivityNotFoundException) { nav.toasts.mostrar("Ligue em Configurações do Android, Apps, Racha Conta.", OdTipoToast.Info) }

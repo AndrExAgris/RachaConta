@@ -46,7 +46,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import io.github.andrexagris.opendesign.OdBotao
-import io.github.andrexagris.opendesign.OdIcones
 import io.github.andrexagris.opendesign.OdItemFolha
 import io.github.andrexagris.opendesign.OdRaios
 import io.github.andrexagris.opendesign.OdTema
@@ -90,7 +89,7 @@ fun FotoDoGasto(nav: Nav, nome: String, aoTrocar: () -> Unit, aoTirar: () -> Uni
             }
             if (editavel) Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 OdBotao("Trocar foto", aoTrocar, tipo = OdTipoBotao.Contornado)
-                OdBotao("Tirar foto do gasto", aoTirar, tipo = OdTipoBotao.Terciario)
+                OdBotao("Remover foto", aoTirar, tipo = OdTipoBotao.Terciario)
             }
         }
     }
@@ -148,13 +147,13 @@ fun EscolherFoto(nav: Nav, aberto: Boolean, aoFechar: () -> Unit, chegando: Stri
     }
 
     if (aberto) MenuFlutuante(aoFechar, titulo = "Foto do gasto") {
-        OdItemFolha("Tirar foto", OdIcones.Somar, navega = true) {
+        OdItemFolha("Tirar foto", Icones.Camera, navega = true) {
             aoFechar()
             val arq = File(pastaTemporaria(contexto, "camera"), "${UUID.randomUUID()}.jpg")
             daCamera = arq.path
             try { camera.launch(enderecoDe(contexto, arq)) } catch (e: ActivityNotFoundException) { nav.toasts.mostrar("Este celular não tem um app de câmera.", OdTipoToast.Erro) }
         }
-        OdItemFolha("Escolher da galeria", OdIcones.Copiar, navega = true) {
+        OdItemFolha("Escolher da galeria", Icones.Imagem, navega = true) {
             aoFechar()
             try { galeria.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
             catch (e: ActivityNotFoundException) { nav.toasts.mostrar("Este celular não tem um app de fotos.", OdTipoToast.Erro) }

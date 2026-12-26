@@ -78,7 +78,7 @@ class ArquivosTest : BaseTelas() {
     @Test fun gastoComObservacaoEFotoPelaTela() {
         val nome = Fotos.guardar(app) { imagemDeTeste(900, 1200).inputStream() }; abrir(comFoto(nome)); tocar("Histórico"); tocar("Açaí"); esperar { existe("faltou a gorjeta") }
         esperar("miniatura") { contarTocaveis("Foto do gasto") > 0 }; foto("gasto-foto"); tocar("Foto do gasto"); esperar { existe("Fechar") }; foto("foto-aberta"); tocar("Fechar")
-        tocar("Tirar foto do gasto"); esperar { existe("Foto") && !existe("Trocar foto") }; tocar("Foto"); foto("foto-escolher")
+        tocar("Remover foto"); esperar { existe("Foto") && !existe("Trocar foto") }; tocar("Foto"); foto("foto-escolher")
         tela.runOnUiThread { tela.activity.onBackPressedDispatcher.onBackPressed() }
     }
 }

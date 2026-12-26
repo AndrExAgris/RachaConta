@@ -49,6 +49,16 @@ Arquivos inválidos, cortados e adulterados, falta de espaço, girar ou sair no 
 - Trocar os dados por um backup zera os avisos já dados do lembrete, que eram de outras pessoas.
 - Conferido sem achar problema: 20 formas de rolê adulterado, arquivo vazio, cortado, que incha ao abrir e JSON muito aninhado são recusados com mensagem; foto falsa ou grande demais fica de fora; os rolês de um backup da 0.5.0 vão e voltam iguais.
 
+### Rodada 3: uso e aparência
+
+Imagens renderizadas (não de um celular) das telas novas e alteradas: Galaxy A24, tela de 360 dp com letra 1,3 e celular deitado. O corte de texto e os 48 dp também são conferidos por teste (`LayoutNovasTest`).
+
+- O botão "Tirar foto do gasto" parecia abrir a câmera, mas apagava a foto. Virou "Remover foto".
+- Tocar em Repetir abria as opções fora da vista. A tela agora rola até elas.
+- "Semanas" aparecia cortado com letra grande. Os intervalos viraram botões que quebram a linha.
+- A linha do prazo do lembrete ficava colada nas bordas, e não dizia no título que eram dias.
+- Exportar usava o ícone de copiar, e tirar foto, o de somar. Entraram cinco ícones no traço do Open Design (`ui/Icones.kt`).
+
 # Histórico: 15 ciclos de crítica e melhoria (versão 0.5.0)
 
 Início: 25/12/2026 13:33 UTC. Ponto de volta: tag `pre-melhorias`. Versão de partida: 0.4.0 (versionCode 5).

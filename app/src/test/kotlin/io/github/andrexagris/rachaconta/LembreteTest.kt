@@ -36,7 +36,7 @@ class LembreteTest : BaseTelas() {
 
     @Test fun ligarPelaTelaEVerNoInicio() {
         val velho = Exemplo.cheio.copy(lancamentos = Exemplo.cheio.lancamentos.map { it.copy(dataHora = it.dataHora - 400 * Exemplo.DIA) }); abrir(velho)
-        assertEquals(0, contar("Dívida antiga", true)); tocar("Mais"); tocar("Lembrar de dívida antiga"); esperar { existe("Prazo") }; foto("lembrete"); assertEquals(30, Lembrete.prazo(app))
+        assertEquals(0, contar("Dívida antiga", true)); tocar("Mais"); tocar("Lembrar de dívida antiga"); esperar { existe("Prazo em dias") }; foto("lembrete"); assertEquals(30, Lembrete.prazo(app))
         tocar("Início"); esperar { existe("Dívida antiga: há", true) }; foto("inicio-lembrete"); Lembrete.mudar(app, null)
     }
 }

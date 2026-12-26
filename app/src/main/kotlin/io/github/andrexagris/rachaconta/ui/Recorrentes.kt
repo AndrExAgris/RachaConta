@@ -4,7 +4,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
@@ -20,7 +24,6 @@ import io.github.andrexagris.opendesign.OdIcones
 import io.github.andrexagris.opendesign.OdLinhaContador
 import io.github.andrexagris.opendesign.OdLinhaInterruptor
 import io.github.andrexagris.opendesign.OdMovimento
-import io.github.andrexagris.opendesign.OdSegmentado
 import io.github.andrexagris.opendesign.OdTelaApp
 import io.github.andrexagris.opendesign.OdTipoToast
 import io.github.andrexagris.opendesign.OdVazio
@@ -36,6 +39,7 @@ import io.github.andrexagris.rachaconta.dados.repeticao
 import io.github.andrexagris.rachaconta.logica.Intervalo
 import io.github.andrexagris.rachaconta.logica.Repeticao
 import io.github.andrexagris.rachaconta.logica.Tipo
+import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -91,7 +95,10 @@ fun resumoRepete(x: Repete, dia: Long, existente: Boolean, antes: RecorrenciaEnt
 fun CampoRepetir(x: Repete, aoMudar: (Repete?) -> Unit, podeParar: Boolean) {
     val comum = x.cada == 1 && x.intervalo != Intervalo.DIA
     var outro by rememberSaveable { mutableStateOf(!comum) }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val lugar = remember { BringIntoViewRequester() }
+    // As opções abrem embaixo do botão tocado: rola até elas.
+    LaunchedEffect(outro) { delay(80); lugar.bringIntoView() }
+    Column(Modifier.bringIntoViewRequester(lugar), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         RotuloCampo("Repetir")
         Chips {
             if (podeParar) Chip("Não repete", false, { aoMudar(null) })
@@ -101,9 +108,9 @@ fun CampoRepetir(x: Repete, aoMudar: (Repete?) -> Unit, podeParar: Boolean) {
         }
         if (outro) {
             OdLinhaContador("A cada", x.cada, { aoMudar(x.copy(cada = it)) }, min = 1, max = 99)
-            OdSegmentado(
-                listOf(Intervalo.DIA to "Dias", Intervalo.SEMANA to "Semanas", Intervalo.MES to "Meses", Intervalo.ANO to "Anos"), x.intervalo, { aoMudar(x.copy(intervalo = it)) },
-            )
+            Chips {
+                for ((i, t) in listOf(Intervalo.DIA to "Dias", Intervalo.SEMANA to "Semanas", Intervalo.MES to "Meses", Intervalo.ANO to "Anos")) Chip(t, x.intervalo == i, { aoMudar(x.copy(intervalo = i)) })
+            }
         }
         CampoDataHora(x.fim?.let { meioDia(it) }, { aoMudar(x.copy(fim = it?.let(::diaDe))) }, comHora = false, rotuloVazio = "Sem fim", titulo = "Termina em")
     }
