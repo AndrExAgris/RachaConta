@@ -1,6 +1,6 @@
 # Racha Conta
 
-App Android (Kotlin, Jetpack Compose, Room). O plano está em `PLANO.md`; itens adiados em `PENDENCIAS.md`.
+App Android (Kotlin, Jetpack Compose, Room). Itens adiados em `PENDENCIAS.md`.
 
 ## Antes de qualquer tarefa: versão do Open Design
 
