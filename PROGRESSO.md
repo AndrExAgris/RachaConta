@@ -1,4 +1,33 @@
-# Progresso: 15 ciclos de crítica e melhoria
+# Progresso
+
+## Rodada de dezembro de 2026 (versão 0.6.0)
+
+Início: 26/12/2026. Ponto de volta: tag local `antes-rodada-dez-2026`. Versão de partida: 0.5.0 (versionCode 6, APK de 3.955.667 bytes).
+
+Como retomar: ver a tabela e o `git log`. Testes: `./gradlew testDebugUnitTest`. Imagens das telas: `-Pfotos=/pasta` (a pasta precisa existir para o PDF e a imagem do rolê).
+
+| Item | Situação |
+|---|---|
+| Observação no gasto | feito |
+| Gastos recorrentes (intervalo, pausa, fim, sem repetir período) | feito |
+| Lembrete de dívida antiga (prazo escolhido) | feito |
+| Foto no gasto (comprimida, no backup) | feito |
+| Exportar rolê em PDF ou imagem | feito |
+| Mandar rolê por arquivo e importar cópia | feito |
+| Rodízio do centavo, gravado no gasto | feito |
+| Remover o campo "canal" (migração 2 para 3) | feito |
+| Rodadas de autocrítica 1 a 5 | a fazer |
+| Entrega 0.6.0 | a fazer |
+
+### Como ficou por dentro
+
+- **Banco versão 3.** Esquemas em `app/schemas`. A migração refaz a tabela `pessoa` sem `canal` e grava em `participacao.sobra` quem ficou com o centavo em cada gasto antigo, pela regra antiga: nenhum valor muda, nem se alguém trocar de nome depois. O teste usa um banco e um backup gravados pelo código da 0.5.0 (`app/src/test/resources/v0.5.0`), com o valor de cada parte e saldo que ela calculava.
+- **Rodízio.** O centavo que sobra vai para quem recebeu um há mais tempo; se sobram vários, um para cada. Editar um gasto sem mexer na divisão mantém a escolha.
+- **Recorrentes.** Lançados quando o app abre ou volta para a frente. Três travas contra repetir: contador de períodos, o último dia lançado e um índice único no banco.
+- **Fotos.** Arquivos JPEG na pasta do app (até 1600 px e perto de 450 KB, sem metadados); o banco guarda o nome. Foto sem uso é apagada ao abrir o app, depois de um dia.
+- **Arquivos.** O backup passou a ser `.zip` (dados.json e fotos); o `.json` antigo continua abrindo. O rolê vai em `.rachaconta` (mesmo formato), e tudo o que chega é conferido.
+
+# Histórico: 15 ciclos de crítica e melhoria (versão 0.5.0)
 
 Início: 25/12/2026 13:33 UTC. Ponto de volta: tag `pre-melhorias`. Versão de partida: 0.4.0 (versionCode 5).
 

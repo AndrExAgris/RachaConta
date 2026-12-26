@@ -43,6 +43,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          notas="notas/${GITHUB_REF_NAME}.md"
+          if [ ! -f "$notas" ]; then
+            echo "APK assinado do Racha Conta ${GITHUB_REF_NAME}. Instale pelo Obtainium com a URL do repositório." > "$RUNNER_TEMP/notas.md"
+            notas="$RUNNER_TEMP/notas.md"
+          fi
           gh release create "$GITHUB_REF_NAME" "saida/RachaConta-${GITHUB_REF_NAME}.apk" \
-            --title "Racha Conta ${GITHUB_REF_NAME}" \
-            --notes "APK assinado do Racha Conta ${GITHUB_REF_NAME}. Instale pelo Obtainium com a URL do repositório."
+            --title "Racha Conta ${GITHUB_REF_NAME}" --notes-file "$notas"

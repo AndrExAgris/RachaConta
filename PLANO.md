@@ -69,7 +69,7 @@ Para trocar um nome, basta mudar esta lista antes de começar.
 
 O Racha Conta registra quem pagou o quê entre amigos e mostra quem deve para quem, com o acerto no menor número de transferências. É 100% offline e não tem permissão de internet.
 
-**Fora do app, por decisão:** Pix, divisão por itens (quando cada um paga o seu, não precisa do app) e cálculo de preço por trecho.
+**Fora do app, por decisão:** Pix com valor ou QR Code (a chave em texto pode ir nas mensagens), divisão por itens (quando cada um paga o seu, não precisa do app) e cálculo de preço por trecho.
 
 ### Conceitos
 
@@ -82,7 +82,7 @@ O Racha Conta registra quem pagou o quê entre amigos e mostra quem deve para qu
 - **Pagamento:** "A pagou R$ X para B". Abate o que A deve a B.
 - **Evento** (um rolê): nome, data, participantes e os lançamentos feitos dentro dele. Fica aberto ou fechado.
 
-Valores guardados em centavos inteiros. Quando uma divisão não fecha nos centavos, o centavo que sobra vai sempre para a primeira pessoa da divisão em ordem alfabética, e a prévia mostra isso.
+Valores guardados em centavos inteiros. Quando uma divisão não fecha nos centavos, o centavo que sobra faz rodízio entre as pessoas (desde a 0.6.0; antes ia sempre para a primeira em ordem alfabética). A escolha fica gravada em cada gasto, e a prévia mostra isso.
 
 ### Como os saldos funcionam
 
@@ -156,7 +156,7 @@ Os formulários de Pagamento e Dívida seguem o mesmo estilo, com menos campos.
 
 #### Mais
 
-Aparência (fundos do Open Design), backup (exportar e importar todos os dados num arquivo JSON) e Sobre.
+Aparência (fundos do Open Design), backup (exportar e importar todos os dados num arquivo, com as fotos) e Sobre.
 
 ### Detalhes
 

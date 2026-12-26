@@ -10,6 +10,7 @@ Componentes criados no próprio app (em `app/.../ui/Comum.kt`) seguindo as regra
 - **Chips de escolha** (`Chip`/`Chips`): seleção de pessoas em fileira que quebra linha. Hoje usa o `FilterChip` do Material 3 com as cores do tema.
 - **Barra de proporção** (`BarraProporcao`): duas quantidades lado a lado (o que eu devo × o que me devem).
 - **Menu flutuante** (`MenuFlutuante`, em `ui/Menu.kt`): as escolhas de uma folha inferior num cartão um pouco abaixo do meio da tela, para o dedo não tampar o que se lê. Substitui o `OdFolhaInferior` em todo o app. Proposta para o Open Design: uma opção de posição no `OdFolhaInferior` ou um componente novo.
+- **Ícones que faltam:** câmera, imagem, calendário, arquivo e compartilhar. Hoje a exportação do rolê usa o ícone de copiar, e a repetição, o de refazer.
 - **Linha de data e hora** (`CampoDataHora`): "Agora · toque para mudar" e, ao tocar, calendário e relógio.
 
 ## Limitações conhecidas
@@ -18,15 +19,18 @@ Componentes criados no próprio app (em `app/.../ui/Comum.kt`) seguindo as regra
 - **WhatsApp:** números sem código do país recebem +55 (Brasil). Telefone de outro país precisa ser salvo com o "+".
 - **Importar dos contatos:** o seletor mostra só contatos com telefone, porque é o que dá para ler sem pedir permissão de ler a agenda.
 - **Pessoa sem saldo, mas com histórico:** só dá para arquivar, não apagar, para não mudar lançamentos antigos.
+- **Gastos recorrentes** entram quando o app é aberto (ou volta para a frente), não com ele fechado. São só da conta geral, não de eventos. O que passou durante uma pausa não é lançado.
+- **Lembrete de dívida antiga:** vale para as dívidas entre você e outra pessoa na conta geral, nos dois sentidos. O Android escolhe a hora do dia. O prazo não vai no backup, como as outras preferências.
+- **PDF e imagem do rolê** não levam as fotos dos gastos. Um rolê com perto de 200 lançamentos não cabe mais numa imagem legível: o app pede para usar o PDF.
+- **Rolê recebido:** abrir direto do WhatsApp depende de ele entregar o arquivo como tipo desconhecido (`application/octet-stream`). Se o app não aparecer para abrir, salve o arquivo e use Mais, Importar rolê recebido.
+- **Uma foto por gasto.** Pagamento e dívida não têm foto nem observação.
 - **Testes de interface:** as telas são testadas sem emulador (Robolectric), com o banco de verdade. Não há testes num aparelho real: teclado, WhatsApp, contatos e o seletor de arquivos precisam ser conferidos à mão.
 
 ## Ideias para depois
 
 - Escolher a ordem da lista de saldos (por valor ou por nome).
-- Lembrete para cobrar quem deve há muito tempo.
 
 ## Cobrar (v0.4.0)
 
-- O "Cobrar por" lembrado por pessoa (campo `canal`) saiu da tela: a folha do Cobrar agora mostra os botões WhatsApp, Telegram e Compartilhar. O campo continua no banco e no backup, sem uso; dá para reaproveitar (destacar o último app usado) ou remover numa migração futura.
 - SMS não tem botão próprio: vai pela folha de compartilhar do Android.
 - O Open Design não tem ícone de compartilhar; o botão "Compartilhar…" vai sem ícone. Candidato a ícone novo.
