@@ -1,5 +1,6 @@
 package io.github.andrexagris.rachaconta.ui
 
+import io.github.andrexagris.rachaconta.dados.MAX_OBSERVACAO
 import androidx.compose.ui.platform.LocalFocusManager
 import io.github.andrexagris.rachaconta.logica.Saldos
 import io.github.andrexagris.rachaconta.logica.Origem
@@ -48,6 +49,8 @@ fun FormPagamentoOuDivida(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?,
     var segunda by rememberSaveable { mutableStateOf(if (divida) pagador else participante ?: sugestao?.para) }
     var descricao by rememberSaveable { mutableStateOf(ol?.titulo?.takeIf { divida && it != "Dívida" } ?: "") }
     var dataHora by rememberSaveable { mutableStateOf(ol?.dataHora) }
+    var observacao by rememberSaveable { mutableStateOf(ol?.observacao ?: "") }
+    var comObservacao by rememberSaveable { mutableStateOf(ol?.observacao != null) }
     var eventoId by rememberSaveable { mutableStateOf(ol?.eventoId ?: eventoIdInicial) }
     var confirmarApagar by rememberSaveable { mutableStateOf(false) }
     val focoValor = remember { FocusRequester() }
@@ -92,6 +95,7 @@ fun FormPagamentoOuDivida(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?,
                     id = ol?.id ?: 0, tipo = if (divida) Tipo.DIVIDA.name else Tipo.PAGAMENTO.name,
                     titulo = if (divida) descricao.trim().ifEmpty { "Dívida" } else "Pagamento",
                     total = total, dataHora = dataHora ?: System.currentTimeMillis(), eventoId = eventoId,
+                    observacao = observacao.trim().ifEmpty { null },
                 ),
                 listOf(PagadorEnt(0, pag, total)), listOf(ParticipacaoEnt(0, part, total)),
             ),
@@ -111,7 +115,7 @@ fun FormPagamentoOuDivida(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?,
         when { ol != null -> "Editar $nomeTipo"; divida -> "Nova dívida"; else -> "Novo pagamento" }, nav, if (editavel) ({ salvar() }) else null, habilitado = total > 0,
         resumo = if (total <= 0 || a == null || b == null) null
         else if (divida) "${d.quem(a, true)} deve ${reais(total)} a ${d.quem(b)}." else "${d.quem(a, true)} pagou ${reais(total)} para ${d.quem(b)}. " + comoFica(d, a, b, Saldos.entre(movs, a, b), total),
-        preenchido = listOf(descricao, digitos, primeira, segunda, dataHora, eventoId),
+        preenchido = listOf(descricao, digitos, primeira, segunda, dataHora, eventoId, observacao),
         acoes = { if (ol != null && editavel) OdBotaoIcone(OdIcones.Lixeira, "Apagar $nomeTipo", { confirmarApagar = true }) },
     ) {
             if (!editavel) Nota("Este lançamento é de um evento fechado. Reabra o evento para editar.", OdTema.cores.aviso.texto)
@@ -144,6 +148,9 @@ fun FormPagamentoOuDivida(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?,
                         })
                     }
                     CampoDataHora(dataHora, { dataHora = it })
+                    if (comObservacao) CampoTexto(
+                        observacao, { observacao = it.take(MAX_OBSERVACAO) }, "Observação", dica = if (divida) "Ex.: paga no mês que vem" else "Ex.: em dinheiro", linhas = 5, focar = observacao.isEmpty(),
+                    ) else if (editavel) Chips { Chip("Observação", false, { comObservacao = true }, icone = OdIcones.Somar) }
                     if (evento != null && !podeEscolherEvento) LinhaValor("Evento", evento.nome, null, icone = OdIcones.Estrela)
                 }
             }
