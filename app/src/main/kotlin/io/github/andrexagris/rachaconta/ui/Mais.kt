@@ -62,7 +62,7 @@ fun TelaMais(d: Dados, prefs: OdPreferencias, aoMudarPrefs: (OdPreferencias) -> 
             OdLinhaAcao("Importar rolê recebido", { abrir.launch(arrayOf("*/*")) }, icone = Icones.Abrir, descricao = "Abre um arquivo .rachaconta que alguém te mandou. Você vê uma prévia antes.")
             OdLinhaAcao("Exportar dados", {
                 exportar.launch("racha-conta-" + SimpleDateFormat("dd-MM-yyyy", Locale.forLanguageTag("pt-BR")).format(Date()) + ".zip")
-            }, icone = Icones.Salvar, descricao = "Salva tudo num arquivo, com as fotos, para guardar ou levar a outro celular. " + if (ultimo == 0L) "Nenhum backup feito ainda." else "Último: ${quando(ultimo)}.")
+            }, icone = Icones.Salvar, descricao = "Salva tudo num arquivo, com as fotos, para guardar ou levar a outro celular. " + if (ultimo == 0L) "Nenhum backup feito ainda." else "Último: ${quando(ultimo)}." + novosDesde(d, ultimo))
             OdLinhaAcao("Importar dados", { abrir.launch(arrayOf("*/*")) },
                 icone = OdIcones.Restaurar, descricao = "Substitui todos os dados pelos de um backup.")
         }
@@ -74,6 +74,9 @@ fun TelaMais(d: Dados, prefs: OdPreferencias, aoMudarPrefs: (OdPreferencias) -> 
         }
     }
 }
+
+/** Quantos lançamentos têm data depois do último backup: o que se perderia com o celular. */
+fun novosDesde(d: Dados, ultimo: Long): String = d.lancamentos.count { it.dataHora > ultimo }.let { n -> if (n == 0) "" else " Depois dele, ${plural(n, "lançamento novo", "lançamentos novos")}." }
 
 private const val TEMPO_DESFAZER = 30_000L
 

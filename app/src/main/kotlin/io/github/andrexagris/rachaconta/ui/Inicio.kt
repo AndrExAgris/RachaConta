@@ -1,5 +1,6 @@
 package io.github.andrexagris.rachaconta.ui
 
+import io.github.andrexagris.opendesign.OdSegmentado
 import io.github.andrexagris.rachaconta.logica.SaldoPar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -99,10 +100,15 @@ fun TelaInicio(d: Dados, nav: Nav, barra: @Composable () -> Unit) {
                     ) { nav.abrir(Tela.FormPessoa(null)) }
                     meus.isEmpty() -> OdAjuda("Tudo acertado com você na conta geral. Toque em + para lançar um gasto.")
                     else -> {
+                        val guarda = LocalContext.current.getSharedPreferences("telas", android.content.Context.MODE_PRIVATE)
+                        var porNome by remember { mutableStateOf(guarda.getBoolean("saldosPorNome", false)) }
                         OdTituloSecao("Saldos com você")
+                        // Só com lista comprida: com pouca gente, a escolha só empurraria os saldos para baixo.
+                        val longa = meus.size > MUITOS_SALDOS
+                        if (longa) OdSegmentado(listOf(false to "Maior valor", true to "Nome"), porNome, { porNome = it; guarda.edit().putBoolean("saldosPorNome", it).apply() })
                         val prazo = Lembrete.prazo(LocalContext.current)
                         PainelLista {
-                            for (s in meus.sortedByDescending { it.centavos }) {
+                            for (s in if (longa && porNome) meus.sortedWith(compareBy(d.ordem) { if (it.devedor == eu) it.credor else it.devedor }) else meus.sortedByDescending { it.centavos }) {
                                 val outro = if (s.devedor == eu) s.credor else s.devedor
                                 val meDeve = s.credor == eu
                                 LinhaValor(
@@ -119,7 +125,7 @@ fun TelaInicio(d: Dados, nav: Nav, barra: @Composable () -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (d.paresGeral.isNotEmpty()) OdBotao("Acertar contas", { nav.abrir(Tela.AcertoGeral) }, tipo = OdTipoBotao.Secundario, navega = true)
                     // 5. Histórico.
-                    OdBotao("Histórico", { nav.abrir(Tela.Historico) }, tipo = OdTipoBotao.Terciario, navega = true)
+                    OdBotao("Histórico", { nav.abrir(Tela.Historico()) }, tipo = OdTipoBotao.Terciario, navega = true)
                 }
                 Spacer(Modifier.height(72.dp))
             }
@@ -133,6 +139,9 @@ fun TelaInicio(d: Dados, nav: Nav, barra: @Composable () -> Unit) {
     }
     if (menu) MenuNovo(nav, eventoId = null) { menu = false }
 }
+
+/** A partir de quantos saldos a lista oferece a ordem por nome. */
+private const val MUITOS_SALDOS = 5
 
 /** " · Uber de volta, Açaí e mais 2": os lançamentos que formam o saldo, do mais novo para o mais antigo. */
 fun porQue(s: SaldoPar): String {

@@ -1,3 +1,7 @@
 <resources>
     <string name="app_name">Racha Conta</string>
+    <string name="atalho_gasto">Gasto</string>
+    <string name="atalho_gasto_longo">Lançar um gasto</string>
+    <string name="atalho_pagamento">Pagamento</string>
+    <string name="atalho_pagamento_longo">Lançar um pagamento</string>
 </resources>

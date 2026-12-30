@@ -1,5 +1,6 @@
 package io.github.andrexagris.rachaconta.dados
 
+import io.github.andrexagris.rachaconta.ui.esquecerCobrancas
 import android.app.Application
 import android.content.Context
 import android.net.Uri
@@ -121,6 +122,9 @@ class RoleRecebido(val role: RoleArquivo, val arquivo: File)
 /** Um backup já conferido, esperando a confirmação. */
 class BackupLido(val b: Backup, val arquivo: File)
 
+/** Formulário pedido por um atalho do ícone do app. */
+enum class Pedido { GASTO, PAGAMENTO }
+
 class EstadoApp(app: Application) : AndroidViewModel(app) {
     private val banco = Banco.de(app)
     private val dao = banco.dao()
@@ -140,6 +144,10 @@ class EstadoApp(app: Application) : AndroidViewModel(app) {
             Lembrete.agendar(contexto)
         }
     }
+
+    private val _pedido = MutableStateFlow<Pedido?>(null)
+    val pedido: StateFlow<Pedido?> = _pedido
+    fun pedir(p: Pedido?) { _pedido.value = p }
 
     private fun rodar(bloco: suspend () -> Unit) { viewModelScope.launch { bloco() } }
 
@@ -318,7 +326,7 @@ class EstadoApp(app: Application) : AndroidViewModel(app) {
             val antes = dao.trocarTudo(
                 x.b.copy(lancamentos = x.b.lancamentos.map { it.copy(foto = fotos[it.foto]) }, recorrencias = x.b.recorrencias.map { it.copy(foto = fotos[it.foto]) }),
             )
-            Lembrete.esquecerAvisos(contexto)
+            Lembrete.esquecerAvisos(contexto); esquecerCobrancas(contexto)
             _importado.value = Importado(antes, usadas.size - fotos.size)
             lancarVencidos()
         } catch (e: CancellationException) { throw e
@@ -326,7 +334,7 @@ class EstadoApp(app: Application) : AndroidViewModel(app) {
         } catch (e: Exception) { filaAvisos.send(Aviso("O backup está danificado e não foi importado. Seus dados continuam como estavam.", erro = true))
         } finally { x.arquivo.delete() }
     }
-    fun desfazerImportacao() = rodar { _importado.value?.let { dao.trocarTudo(it.antes); Lembrete.esquecerAvisos(contexto) }; _importado.value = null }
+    fun desfazerImportacao() = rodar { _importado.value?.let { dao.trocarTudo(it.antes); Lembrete.esquecerAvisos(contexto); esquecerCobrancas(contexto) }; _importado.value = null }
     fun esquecerImportacao() { _importado.value = null }
 }
 

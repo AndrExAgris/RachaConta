@@ -140,6 +140,8 @@ fun TelaPessoa(d: Dados, nav: Nav, id: Long) {
                 "Paguei ${reais(euDevo.centavos)}", { nav.abrir(Tela.FormPagamento(null, null, Sugestao(d.euId, id, euDevo.centavos))) },
                 Modifier.fillMaxWidth(), tipo = OdTipoBotao.Primario, navega = true,
             )
+            val cobrada = remember(cobrar) { ultimaCobranca(contexto, id) }
+            if (meDeve != null && cobrada > 0) Nota("Última cobrança: ${quando(cobrada)}")
             if (deve.isEmpty() && devem.isEmpty()) OdAjuda("Nenhum saldo com ninguém na conta geral. Eventos abertos só entram aqui quando forem fechados.")
             if (deve.isNotEmpty()) {
                 OdTituloSecao(if (pe.eu) "Você deve" else "${pe.nome} deve")
@@ -154,6 +156,7 @@ fun TelaPessoa(d: Dados, nav: Nav, id: Long) {
                 LinhaValor("Minha chave Pix", pe.pix ?: "Não cadastrada · opcional", null, icone = OdIcones.Notificacoes) { nav.abrir(Tela.ChavePix()) }
             }
             if (!pe.eu) {
+                OdBotao("Histórico com ${pe.nome}", { nav.abrir(Tela.Historico(id)) }, tipo = OdTipoBotao.Terciario, navega = true)
                 OdTituloSecao("Pessoa")
                 DoisBotoes({ m ->
                     if (pe.arquivada) OdBotao("Desarquivar", { nav.vm.salvarPessoa(pe.copy(arquivada = false)); nav.toasts.mostrar("${pe.nome} voltou para a lista.") }, m)
@@ -243,6 +246,7 @@ private fun FolhaCobrar(d: Dados, nav: Nav, pe: PessoaEnt, s: SaldoPar, aoFechar
     val temTelefone = !pe.telefone.isNullOrBlank()
     val copiar = LocalClipboardManager.current
 
+    fun cobrou() = prefs.edit().putLong("ultima-${pe.id}", System.currentTimeMillis()).apply()
     MenuFlutuante(aoFechar, titulo = "Cobrar ${pe.nome}") {
         OdSegmentado(listOf(FormatoCobranca.CURTA to "Curta", FormatoCobranca.DETALHADA to "Detalhada"), formato, {
             formato = it; prefs.edit().putString("formato", it.name).apply()
@@ -258,15 +262,15 @@ private fun FolhaCobrar(d: Dados, nav: Nav, pe: PessoaEnt, s: SaldoPar, aoFechar
         Spacer(Modifier.height(12.dp))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (temTelefone) DoisBotoes(
-                { m -> OdBotao("WhatsApp", { aoFechar(); enviar(contexto, "whatsapp", pe.telefone.orEmpty(), msg) }, m, tipo = OdTipoBotao.Primario, habilitado = whatsapp) },
-                { m -> OdBotao("Telegram", { aoFechar(); enviar(contexto, "telegram", pe.telefone.orEmpty(), msg) }, m, tipo = OdTipoBotao.Secundario) },
+                { m -> OdBotao("WhatsApp", { cobrou(); aoFechar(); enviar(contexto, "whatsapp", pe.telefone.orEmpty(), msg) }, m, tipo = OdTipoBotao.Primario, habilitado = whatsapp) },
+                { m -> OdBotao("Telegram", { cobrou(); aoFechar(); enviar(contexto, "telegram", pe.telefone.orEmpty(), msg) }, m, tipo = OdTipoBotao.Secundario) },
             )
             if (temTelefone && !whatsapp) Nota("Falta o DDD no telefone de ${pe.nome} para abrir a conversa no WhatsApp.", OdTema.cores.aviso.texto)
             DoisBotoes({ m ->
-                OdBotao("Copiar", { copiar.setText(AnnotatedString(msg)); aoFechar(); nav.toasts.mostrar("Mensagem copiada.") }, m, tipo = OdTipoBotao.Contornado)
+                OdBotao("Copiar", { copiar.setText(AnnotatedString(msg)); cobrou(); aoFechar(); nav.toasts.mostrar("Mensagem copiada.") }, m, tipo = OdTipoBotao.Contornado)
             }, { m ->
                 OdBotao(
-                    "Compartilhar…", { aoFechar(); compartilhar(contexto, msg) }, m,
+                    "Compartilhar…", { cobrou(); aoFechar(); compartilhar(contexto, msg) }, m,
                     tipo = if (temTelefone) OdTipoBotao.Contornado else OdTipoBotao.Primario,
                 )
             })
@@ -292,6 +296,11 @@ private fun PreviaMensagem(msg: String) {
         }
     }
 }
+
+/** Quando esta pessoa foi cobrada pela última vez neste celular (0: nunca), para não cobrar em dobro. */
+fun ultimaCobranca(c: Context, pessoa: Long): Long = c.getSharedPreferences("cobranca", Context.MODE_PRIVATE).getLong("ultima-$pessoa", 0L)
+/** Os dados foram trocados por outros: as cobranças anotadas eram de outras pessoas. */
+fun esquecerCobrancas(c: Context) = c.getSharedPreferences("cobranca", Context.MODE_PRIVATE).let { p -> p.edit().apply { p.all.keys.filter { it.startsWith("ultima-") }.forEach { remove(it) } }.apply() }
 
 fun enviar(contexto: Context, app: String, telefone: String, msg: String) {
     val intent = when (app) {

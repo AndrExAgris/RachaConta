@@ -1,5 +1,6 @@
 package io.github.andrexagris.rachaconta.ui
 
+import io.github.andrexagris.rachaconta.logica.Contas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -70,8 +71,8 @@ private fun blocos(eventos: List<EventoEnt>, avulsos: List<Lancamento>): List<Bl
 
 /** Histórico por mês: eventos fechados e lançamentos avulsos, com busca por título ou pessoa e filtro de período. */
 @Composable
-fun TelaHistorico(d: Dados, nav: Nav) {
-    var pessoa by rememberSaveable { mutableStateOf<Long?>(null) }
+fun TelaHistorico(d: Dados, nav: Nav, pessoaInicial: Long? = null) {
+    var pessoa by rememberSaveable { mutableStateOf(pessoaInicial) }
     var periodo by rememberSaveable { mutableStateOf("tudo") }
     var termo by rememberSaveable { mutableStateOf("") }
     val (eventos, avulsos) = remember(d, pessoa, periodo, termo) {
@@ -84,6 +85,9 @@ fun TelaHistorico(d: Dados, nav: Nav) {
     val lista = remember(eventos, avulsos) { blocos(eventos, avulsos) }
     val gasto = avulsos.filter { it.tipo == Tipo.GASTO }.sumOf { it.total } + eventos.sumOf { d.totalGastoEvento(it.id) }
 
+    // Quanto disso é a parte da pessoa escolhida (ou minha), tenha pagado ou não.
+    val deQuem = pessoa ?: d.euId
+    val parte = remember(d, eventos, avulsos, deQuem) { Contas.parteDe(avulsos + eventos.flatMap { d.lancamentosDoEvento(it.id) }, deQuem, d.ordem) }
     OdTelaApp("Histórico", aoVoltar = { nav.voltar() }, toasts = nav.toasts) { p ->
         Box(Modifier.padding(p)) {
             LazyColumn(
@@ -103,7 +107,7 @@ fun TelaHistorico(d: Dados, nav: Nav) {
                     if (d.lancamentos.none { it.eventoId == null } && d.eventos.none { it.fechado }) OdVazio(OdIcones.Copiar, "Nada por aqui ainda", "Os gastos lançados e os eventos fechados aparecem aqui.")
                     else OdVazio(OdIcones.Copiar, "Nada encontrado", "Mude a busca, o período ou a pessoa.", acao = "Limpar filtros") { termo = ""; periodo = "tudo"; pessoa = null }
                 } else item("total") {
-                    Nota(listOfNotNull(if (avulsos.isEmpty()) null else plural(avulsos.size, "lançamento", "lançamentos"), if (eventos.isEmpty()) null else plural(eventos.size, "evento", "eventos"), "${reais(gasto)} em gastos").joinToString(" · "))
+                    Nota(listOfNotNull(if (avulsos.isEmpty()) null else plural(avulsos.size, "lançamento", "lançamentos"), if (eventos.isEmpty()) null else plural(eventos.size, "evento", "eventos"), "${reais(gasto)} em gastos", if (gasto == 0L) null else (if (deQuem == d.euId) "sua parte: " else "parte de ${d.nome(deQuem)}: ") + reais(parte)).joinToString(" · "))
                 }
                 items(lista.size, key = { i -> when (val b = lista[i]) { is Bloco.Mes -> "m${b.nome}"; is Bloco.DeEvento -> "e${b.e.id}"; is Bloco.Avulsos -> "l${b.ls.first().id}" } }, contentType = { lista[it]::class }) { i ->
                     when (val b = lista[i]) {

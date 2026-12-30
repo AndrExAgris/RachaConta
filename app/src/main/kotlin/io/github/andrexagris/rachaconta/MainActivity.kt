@@ -1,5 +1,6 @@
 package io.github.andrexagris.rachaconta
 
+import io.github.andrexagris.rachaconta.dados.Pedido
 import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
@@ -16,6 +17,10 @@ import io.github.andrexagris.opendesign.OpenDesignTema
 import io.github.andrexagris.opendesign.rememberOdPreferencias
 import io.github.andrexagris.rachaconta.dados.EstadoApp
 import io.github.andrexagris.rachaconta.ui.App
+
+/** As ações de res/xml/atalhos.xml. */
+const val ATALHO_GASTO = "io.github.andrexagris.rachaconta.NOVO_GASTO"
+const val ATALHO_PAGAMENTO = "io.github.andrexagris.rachaconta.NOVO_PAGAMENTO"
 
 class MainActivity : ComponentActivity() {
     private val vm: EstadoApp by viewModels()
@@ -39,6 +44,8 @@ class MainActivity : ComponentActivity() {
     /** Alguém tocou num rolê recebido, ou o compartilhou com o Racha Conta. */
     private fun receber(intent: Intent) {
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        // Atalhos do ícone do app (segurar o ícone): direto no formulário.
+        when (intent.action) { ATALHO_GASTO -> { vm.pedir(Pedido.GASTO); return }; ATALHO_PAGAMENTO -> { vm.pedir(Pedido.PAGAMENTO); return } }
         val uri = when (intent.action) {
             Intent.ACTION_VIEW -> intent.data
             Intent.ACTION_SEND -> IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)

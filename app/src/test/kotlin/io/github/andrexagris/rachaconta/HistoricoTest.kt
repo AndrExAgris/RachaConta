@@ -25,8 +25,8 @@ class HistoricoTest : BaseTelas() {
     }
 
     @Test fun buscarEVoltarMantemABusca() {
-        abrir(Exemplo.cheio); tocar("Histórico"); digitar("Buscar", "uber"); esperar { existe("2 lançamentos · R$ 59,00 em gastos") }; foto("historico-busca")
-        tocar("Uber da UDESC", true); esperar { existe("Editar gasto") }; tocar("Voltar"); esperar { existe("2 lançamentos · R$ 59,00 em gastos") }
+        abrir(Exemplo.cheio); tocar("Histórico"); digitar("Buscar", "uber"); esperar { existe("2 lançamentos · R$ 59,00 em gastos · sua parte: R$ 23,66") }; foto("historico-busca")
+        tocar("Uber da UDESC", true); esperar { existe("Editar gasto") }; tocar("Voltar"); esperar { existe("2 lançamentos · R$ 59,00 em gastos · sua parte: R$ 23,66") }
         digitar("uber", "zzz"); esperar { existe("Nada encontrado") }; tocar("Limpar filtros"); esperar { existe("5 lançamentos", true) }
     }
 

@@ -1,5 +1,6 @@
 package io.github.andrexagris.rachaconta.ui
 
+import io.github.andrexagris.rachaconta.dados.Pedido
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -58,7 +59,7 @@ sealed interface Tela {
     @Serializable data class FormEvento(val id: Long?) : Tela
     @Serializable data class Evento(val id: Long) : Tela
     @Serializable data object AcertoGeral : Tela
-    @Serializable data object Historico : Tela
+    @Serializable data class Historico(val pessoa: Long? = null) : Tela
     @Serializable data object Recorrentes : Tela
     @Serializable data class FormRecorrencia(val id: Long) : Tela
     /** A prévia de um rolê que chegou por arquivo. */
@@ -122,6 +123,13 @@ fun App(prefs: OdPreferencias, aoMudarPrefs: (OdPreferencias) -> Unit) {
     // Um rolê chegou (pelo seletor ou de outro app): a prévia abre por cima do que estiver na tela.
     val recebido by vm.recebido.collectAsStateWithLifecycle()
     LaunchedEffect(recebido) { if (recebido != null && Tela.ImportarRole !in pilha) nav.abrir(Tela.ImportarRole) }
+    // Um atalho do ícone: o formulário abre por cima do que estiver na tela (o que estava sendo preenchido continua embaixo).
+    val pedido by vm.pedido.collectAsStateWithLifecycle()
+    LaunchedEffect(pedido) {
+        val nova = when (pedido) { Pedido.GASTO -> Tela.FormGasto(null, null); Pedido.PAGAMENTO -> Tela.FormPagamento(null, null); null -> return@LaunchedEffect }
+        if (pilha.lastOrNull() != nova) nav.abrir(nova)
+        vm.pedir(null)
+    }
     val areasDeCampo = remember { AreasDeCampo() }
     val foco = LocalFocusManager.current
     val teclado = LocalSoftwareKeyboardController.current
@@ -187,7 +195,7 @@ private fun Conteudo(
         is Tela.FormEvento -> FormEvento(d, nav, tela.id)
         is Tela.Evento -> TelaEvento(d, nav, tela.id)
         Tela.AcertoGeral -> TelaAcertoGeral(d, nav)
-        Tela.Historico -> TelaHistorico(d, nav)
+        is Tela.Historico -> TelaHistorico(d, nav, tela.pessoa)
         Tela.Recorrentes -> TelaRecorrentes(d, nav)
         is Tela.FormRecorrencia -> FormGasto(d, nav, null, null, tela.id)
         Tela.ImportarRole -> TelaImportarRole(d, nav)

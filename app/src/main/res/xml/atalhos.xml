@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="gasto"
+        android:enabled="true"
+        android:icon="@drawable/ic_atalho_gasto"
+        android:shortcutShortLabel="@string/atalho_gasto"
+        android:shortcutLongLabel="@string/atalho_gasto_longo">
+        <intent
+            android:action="io.github.andrexagris.rachaconta.NOVO_GASTO"
+            android:targetPackage="io.github.andrexagris.rachaconta"
+            android:targetClass="io.github.andrexagris.rachaconta.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="pagamento"
+        android:enabled="true"
+        android:icon="@drawable/ic_atalho_pagamento"
+        android:shortcutShortLabel="@string/atalho_pagamento"
+        android:shortcutLongLabel="@string/atalho_pagamento_longo">
+        <intent
+            android:action="io.github.andrexagris.rachaconta.NOVO_PAGAMENTO"
+            android:targetPackage="io.github.andrexagris.rachaconta"
+            android:targetClass="io.github.andrexagris.rachaconta.MainActivity" />
+    </shortcut>
+</shortcuts>
