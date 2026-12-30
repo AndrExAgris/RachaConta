@@ -129,7 +129,10 @@ fun TelaEvento(d: Dados, nav: Nav, id: Long) {
                     else PainelLista {
                         for (l in lancs) LinhaValor(l.titulo, d.resumo(l), reais(l.total), icone = iconeTipo(l.tipo), etiqueta = etiquetaPendente(l)) { nav.editar(d, l.id) }
                     }
-                } else AbaAcertoEvento(d, nav, e)
+                } else {
+                    AbaAcertoEvento(d, nav, e)
+                    PorPessoa(d, id, parts, aberto)
+                }
 
                 if (aberto) OdBotao(
                     "Fechar evento",
@@ -272,6 +275,25 @@ private fun MenuParticipantes(d: Dados, nav: Nav, e: EventoEnt, aoTirar: (Long) 
     }
 }
 
+/** De onde vem o saldo de cada um no evento: o que pagou, a parte dela nos gastos e o efeito dos pagamentos e dívidas lançados. */
+@Composable
+private fun PorPessoa(d: Dados, id: Long, parts: List<Long>, aberto: Boolean) {
+    val linhas = remember(d, id) { Contas.porPessoa(d.lancamentosDoEvento(id), id, d.ordem) }
+    if (linhas.isEmpty()) return
+    OdTituloSecao("Conta de cada um")
+    if (aberto) Contas.proximoAPagar(linhas, d.ordem)?.let { OdAjuda("Para equilibrar, quem paga a próxima: ${d.quem(it)}.") }
+    PainelLista {
+        for (pid in (parts + d.ordenar(linhas.keys)).distinct()) linhas[pid]?.let { c ->
+            LinhaValor(
+                d.nome(pid) + if (pid == d.euId) " (você)" else "",
+                "pagou ${reais(c.pagou)} · parte ${reais(c.parte)}" + if (c.acertou == 0L) "" else " · pagamentos e dívidas ${if (c.acertou > 0) "+" else "−"}${reais(c.acertou)}",
+                if (c.saldo == 0L) "em dia" else (if (c.saldo > 0) "+" else "−") + reais(c.saldo),
+                when { c.saldo > 0 -> corReceber(); c.saldo < 0 -> corPagar(); else -> OdTema.cores.texto2 },
+            )
+        }
+    }
+}
+
 @Composable
 private fun AbaAcertoEvento(d: Dados, nav: Nav, e: EventoEnt) {
     // Dentro do evento, o padrão é o Otimizado: todos estavam juntos.
@@ -343,7 +365,7 @@ private fun ListaAcerto(d: Dados, nav: Nav, movs: List<Movimento>, padraoOtimiza
                 val par = pares.firstOrNull { it.devedor == t.de && it.credor == t.para }
                 if (modo == "direto" && par != null) Column(Modifier.padding(top = 4.dp)) {
                     for (m in par.motivos) Row(Modifier.fillMaxWidth()) {
-                        Text(m.origem.titulo + if (m.centavos < 0) " (desconta)" else "", style = OdTema.tipografia.uiPequeno, color = OdTema.cores.texto2, modifier = Modifier.weight(1f))
+                        Text(data(m.origem.data).take(5) + " · " + m.origem.titulo + if (m.centavos < 0) " (desconta)" else "", style = OdTema.tipografia.uiPequeno, color = OdTema.cores.texto2, modifier = Modifier.weight(1f))
                         Text((if (m.centavos < 0) "−" else "+") + reais(m.centavos), style = OdTema.tipografia.uiPequeno, color = OdTema.cores.texto2)
                     }
                 } else Nota(

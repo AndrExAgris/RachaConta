@@ -326,7 +326,22 @@ data class LinhaEvento(val eventoId: Long, val devedor: Long, val credor: Long, 
 
 data class EventoInfo(val id: Long, val nome: String, val data: Long, val fechado: Boolean)
 
+/** A conta de uma pessoa num evento: [saldo] = [pagou] − [parte] + [acertou] (positivo: tem a receber). */
+data class ContaPessoa(val pagou: Long, val parte: Long, val saldo: Long) {
+    /** O que não é gasto: pagamentos feitos e dívidas a receber (negativo: pagamentos recebidos e dívidas a pagar). */
+    val acertou: Long get() = saldo - (pagou - parte)
+}
+
 object Contas {
+    /** A conta de cada pessoa que aparece nos lançamentos já completos do evento; os que estão em aberto não entram. */
+    fun porPessoa(lancamentos: List<Lancamento>, eventoId: Long, ordem: Ordem): Map<Long, ContaPessoa> {
+        val valem = lancamentos.filter { it.eventoId == eventoId && !it.pendente }
+        val saldos = Saldos.liquidos(doEvento(valem, eventoId, ordem))
+        return valem.flatMap { it.pagadores.keys + it.participantes.keys }.distinct().associateWith { p ->
+            ContaPessoa(valem.filter { it.tipo == Tipo.GASTO }.sumOf { it.pagadores[p] ?: 0L }, parteDe(valem, p, ordem), saldos[p] ?: 0L)
+        }
+    }
+
     /**
      * Movimentos da conta geral: lançamentos avulsos e as linhas dos eventos fechados.
      * Lançamentos de evento (aberto ou fechado) não entram: o evento aberto fica só nele, e o fechado já virou linha.
@@ -339,6 +354,10 @@ object Contas {
         }
         return avulsos + deEventos
     }
+
+    /** Quem deveria pagar o próximo gasto do evento para a conta se equilibrar: quem mais deve. Null se ninguém deve. */
+    fun proximoAPagar(contas: Map<Long, ContaPessoa>, ordem: Ordem): Long? =
+        contas.filterValues { it.saldo < 0 }.entries.sortedWith(compareBy<Map.Entry<Long, ContaPessoa>> { it.value.saldo }.thenBy(ordem) { it.key }).firstOrNull()?.key
 
     /** Quanto os gastos já divididos custam para [pessoa]: a soma das partes dela, tenha pagado ou não. */
     fun parteDe(lancamentos: List<Lancamento>, pessoa: Long, ordem: Ordem): Long =

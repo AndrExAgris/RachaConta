@@ -26,7 +26,7 @@ class AcertoTest : BaseTelas() {
     }
 
     @Test fun motivoDeCadaTransferencia() {
-        abrir(Exemplo.cheio); tocar("Acertar contas"); tocar("Ana → você"); esperar { existe("Uber da UDESC") }; foto("acerto-motivo")
+        abrir(Exemplo.cheio); tocar("Acertar contas"); tocar("Ana → você"); esperar { existe("10/12 · Uber da UDESC") }; foto("acerto-motivo")
         tocar("Otimizado"); tocar("Você → Diego Albuquerque"); esperar { existe("não devem nada um ao outro", true) }; foto("acerto-motivo-otimizado")
     }
 

@@ -26,7 +26,7 @@ data class Relatorio(
             val saldos = Saldos.liquidos(Contas.doEvento(ls, evento.id, ordem))
             // Nas listas, a ordem é a dos nomes que aparecem (eu tenho outro nome aqui). As contas seguem a do app.
             val envolvidos = (participantes + ls.flatMap { it.pagadores.keys + it.participantes.keys }).distinct(); val leitura = Ordem(envolvidos.associateWith(nome))
-            val todos = envolvidos.sortedWith(leitura); val valem = ls.filter { !it.pendente }
+            val todos = envolvidos.sortedWith(leitura); val contas = Contas.porPessoa(ls, evento.id, ordem)
             fun nomes(ids: Collection<Long>) = ids.sortedWith(leitura).map(nome).let { n -> if (n.size < 2) n.joinToString() else n.dropLast(1).joinToString(", ") + " e " + n.last() }
             fun detalhe(l: Lancamento): String {
                 val quem = when (l.tipo) {
@@ -53,7 +53,7 @@ data class Relatorio(
                 nome = evento.nome,
                 subtitulo = data(evento.data) + " · " + (if (todos.size == 1) "1 pessoa" else "${todos.size} pessoas"),
                 total = gastos.sumOf { it.total },
-                pessoas = todos.map { p -> PessoaRelatorio(nome(p), valem.filter { it.tipo == Tipo.GASTO }.sumOf { it.pagadores[p] ?: 0L }, Contas.parteDe(valem, p, ordem), saldos[p] ?: 0L) },
+                pessoas = todos.map { p -> contas[p].let { c -> PessoaRelatorio(nome(p), c?.pagou ?: 0L, c?.parte ?: 0L, c?.saldo ?: 0L) } },
                 lancamentos = ls.sortedWith(compareBy({ it.dataHora }, { it.id })).map { LancamentoRelatorio(it.titulo, detalhe(it), observacoes[it.id], it.total) },
                 acerto = Acerto.otimizado(saldos, ordem).map { "${nome(it.de)} paga para ${nome(it.para)}" to it.centavos },
                 pendentes = ls.count { it.pendente }, totalPendente = ls.filter { it.pendente }.sumOf { it.total },
