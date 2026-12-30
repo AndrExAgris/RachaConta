@@ -240,6 +240,14 @@ fun FormGasto(d: Dados, nav: Nav, id: Long?, eventoIdInicial: Long?, recorrencia
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (podeEscolherEvento) EscolhaEvento(d, eventoId, ::escolherEvento)
                     if (evento != null && candidatos.isEmpty()) Nota("Este evento ainda não tem participantes. Adicione em Participantes, na tela do evento.", OdTema.cores.aviso.texto)
+                    // O caso mais comum num toque só; continua sendo uma escolha, nada vem marcado.
+                    if (ol == null && rec == null && pagadores.isEmpty() && entre.isEmpty() && d.euId in candidatos && candidatos.size > 1) Chips {
+                        fun euPaguei(quem: Collection<Long>) { pagadores[d.euId] = ""; quem.forEach { entre[it] = valorInicial(modo) } }
+                        Selecao.ultimoGrupo(d.lancamentos, eventoId, candidatos)?.takeIf { it.participantes.size < candidatos.size }?.let { u ->
+                            Chip("Eu paguei, mesmos de ${u.titulo}", false, { euPaguei(u.participantes.keys) })
+                        }
+                        if (evento != null || candidatos.size <= Selecao.TAMANHO_FAIXA) Chip("Eu paguei, para todos", false, { euPaguei(candidatos) })
+                    }
                     // 3. Quem pagou? Começa sem ninguém: em aberto = ainda não pago.
                     RotuloCampo(
                         "Quem pagou?",
