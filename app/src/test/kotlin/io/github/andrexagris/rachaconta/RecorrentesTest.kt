@@ -81,7 +81,10 @@ class RecorrentesTest : BaseTelas() {
         // O gasto lançado leva à recorrência.
         tocar("Histórico"); tocar("Internet"); esperar { existe("Gasto recorrente") }; foto("gasto-lancado"); tocar("Voltar"); tocar("Voltar")
         tocar("Mais"); tocar("Gastos recorrentes"); esperar { existe("Internet") }; foto("recorrentes")
-        tocar("Em pausa"); esperar { d().recorrencias.values.single().r.pausada }; tocar("Em pausa"); esperar { !d().recorrencias.values.single().r.pausada }
+        // Espera a tela, e não só o banco: com ela ainda antiga, o segundo toque pausaria de novo.
+        fun ligado() = tela.onAllNodes(androidx.compose.ui.test.isToggleable() and androidx.compose.ui.test.isOn()).fetchSemanticsNodes(false).size
+        val antes = ligado(); tocar("Em pausa"); esperar { d().recorrencias.values.single().r.pausada && ligado() != antes }
+        tocar("Em pausa"); esperar { !d().recorrencias.values.single().r.pausada && ligado() == antes }
         assertEquals(1, d().lancamentos.size)
         tocar("Internet"); esperar { existe("Próximo lançamento") }; foto("recorrente-editar"); trocarValor("12000"); tocar("Salvar"); esperar { d().recorrencias.values.single().r.total == 12000L }
         assertEquals(9000L, d().lancamentos.single().total); assertEquals(r.r.repeticao().data(1), d().recorrencias.values.single().r.let { it.repeticao().proxima(it.feitas) })
