@@ -28,6 +28,7 @@ Componente que faltar no Open Design: crie no app seguindo as regras dele e anot
 - **Centavo que sobra:** a escolha fica em `participacao.sobra`. Nunca recalcule a de um gasto já salvo se a divisão dele não mudou.
 - **Recorrentes:** quem lança é só `Dao_.lancarRecorrentes`, numa transação, com três travas contra repetir (`feitas`, `ultimo` e o índice único de `recorrenciaId` e `periodo`).
 - **Rolê recebido (`.rachaconta`):** é arquivo de fora. Tudo passa por `lerRole`, e as fotos são refeitas antes de guardar.
+- **Atalhos do ícone:** as ações de `res/xml/atalhos.xml` são as de `MainActivity.kt` (`AtalhosTest` confere).
 - **Fotos:** o nome nunca é reaproveitado, e apagar um gasto não apaga o arquivo na hora (o Desfazer precisa dele).
 
 ## Release

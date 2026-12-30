@@ -23,12 +23,9 @@ Componentes criados no próprio app (em `app/.../ui/Comum.kt`) seguindo as regra
 - **Lembrete de dívida antiga:** vale para as dívidas entre você e outra pessoa na conta geral, nos dois sentidos. O Android escolhe a hora do dia. O prazo não vai no backup, como as outras preferências.
 - **PDF e imagem do rolê** não levam as fotos dos gastos. Um rolê com perto de 200 lançamentos não cabe mais numa imagem legível: o app pede para usar o PDF.
 - **Rolê recebido:** abrir direto do WhatsApp depende de ele entregar o arquivo como tipo desconhecido (`application/octet-stream`). Se o app não aparecer para abrir, salve o arquivo e use Mais, Importar rolê recebido.
-- **Uma foto por gasto.** Pagamento e dívida não têm foto nem observação.
+- **Uma foto por gasto.** Pagamento e dívida não têm foto.
+- **Última cobrança:** conta a partir do toque em enviar ou copiar (o app não sabe se a mensagem foi mesmo mandada). Fica só no celular, fora do backup.
 - **Testes de interface:** as telas são testadas sem emulador (Robolectric), com o banco de verdade. Não há testes num aparelho real: teclado, WhatsApp, contatos e o seletor de arquivos precisam ser conferidos à mão.
-
-## Ideias para depois
-
-- Escolher a ordem da lista de saldos (por valor ou por nome).
 
 ## Cobrar (v0.4.0)
 
